@@ -1,0 +1,9 @@
+{
+  "name": "soc-triage-backend",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "db:check": "node src/check-db.js"
+  }
+}

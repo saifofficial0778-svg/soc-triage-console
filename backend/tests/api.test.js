@@ -53,3 +53,20 @@ test('cross-origin requests are denied', async t => {
   const response = await request('samples/load', { method:'POST', headers:{origin:'https://example.org'} });
   assert.equal(response.status, 403);
 });
+
+test('dashboard counts, evidence and paginated log search reflect loaded events', async t => {
+  const request = await setup(t);
+  const get = async path => (await request(path)).json();
+  assert.equal((await get('overview')).stats.events,0);
+  await request('samples/load',{method:'POST'});
+  const overview = await get('overview');
+  assert.equal(overview.stats.events,20000);
+  assert.equal(overview.stats.alerts,3);
+  const alerts = await get('alerts');
+  const bf = alerts.find(a => a.rule_id === 'BF001');
+  const evidence = await get('alerts/'+bf.id+'/evidence');
+  assert.equal(evidence.length,6);
+  assert.equal(evidence[0].line_number,1);
+  assert.equal((await get('logs?q=192.0.2.240&platform=linux')).total,6);
+  assert.equal((await get('logs?page=1')).events.length,15);
+});

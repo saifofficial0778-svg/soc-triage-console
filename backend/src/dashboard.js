@@ -1,0 +1,49 @@
+import { Router } from 'express';
+
+export function dashboard(db) {
+  const router = Router();
+  router.get('/overview', (req, res) => {
+    const stats = db.prepare(`
+      SELECT count(*) AS events, count(DISTINCT host) AS hosts,
+        count(*) FILTER (WHERE event_type='login_failed') AS failures,
+        (SELECT count(*) FROM alerts) AS alerts,
+        (SELECT count(*) FROM alerts WHERE severity IN ('high','critical')) AS urgent
+      FROM events`).get();
+    const platforms = db.prepare('SELECT platform, count(*) AS n FROM events GROUP BY platform').all();
+    const activity = db.prepare(`
+      SELECT (occurred_at_ms / 3600000) * 3600000 AS hour,
+        count(*) FILTER (WHERE event_type='login_success') AS success,
+        count(*) FILTER (WHERE event_type='login_failed') AS failed
+      FROM events WHERE event_type IN ('login_success','login_failed')
+      GROUP BY hour ORDER BY hour DESC LIMIT 72`).all().reverse();
+    res.json({ stats, platforms, activity });
+  });
+
+  router.get('/alerts', (req, res) => {
+    const alerts = db.prepare(`
+      SELECT a.*, count(e.id) AS evidence, min(e.host) AS host, min(e.platform) AS platform,
+        min(e.username) AS username, min(e.source_ip) AS ip, max(e.occurred_at_ms) AS occurred
+      FROM alerts a LEFT JOIN alert_events ae ON ae.alert_id=a.id
+      LEFT JOIN events e ON e.id=ae.event_id GROUP BY a.id ORDER BY a.id DESC`).all();
+    res.json(alerts);
+  });
+
+  router.get('/alerts/:id/evidence', (req, res) => {
+    const rows = db.prepare(`
+      SELECT e.* FROM alert_events ae JOIN events e ON ae.event_id=e.id
+      WHERE ae.alert_id=? ORDER BY e.occurred_at_ms,e.id`).all(req.params.id);
+    res.json(rows);
+  });
+
+  router.get('/logs', (req, res) => {
+    const { q='', platform='', page='0' } = req.query;
+    if (typeof q !== 'string' || q.length > 120 || !['','windows','linux'].includes(platform)
+      || typeof page !== 'string' || !/^\d{1,7}$/.test(page)) return res.status(400).json({error:'Invalid filter'});
+    const where = " FROM events WHERE (?='' OR platform=?) AND (?='' OR instr(lower(raw_log || ' ' || event_type || ' ' || source_file), lower(?))>0)";
+    const args = [platform,platform,q,q];
+    const total = db.prepare('SELECT count(*) AS n'+where).get(...args).n;
+    const events = db.prepare('SELECT *'+where+' ORDER BY occurred_at_ms DESC,id DESC LIMIT 15 OFFSET ?').all(...args,15*Number(page));
+    res.json({total,events});
+  });
+  return router;
+}

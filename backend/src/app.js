@@ -1,3 +1,4 @@
+import { dashboard } from './dashboard.js';
 import express from 'express';
 import multer from 'multer';
 import { loadSamples } from './load-samples.js';
@@ -30,6 +31,7 @@ export function createApp(db) {
     next();
   });
 
+  app.use('/api', dashboard(db));
   app.get('/api/health', (req, res) => {
     db.prepare('SELECT 1 FROM events LIMIT 1').get();
     res.json({ status: 'ok', database: 'ready' });

@@ -1,17 +1,18 @@
 import { createHash } from 'node:crypto';
 import { parseLinux } from './parsers/linux.js';
 import { parseWindows } from './parsers/windows.js';
+export class InputError extends Error {}
 
 function prepareFile({ platform, name, text, options }) {
   const parser = platform === 'linux' ? parseLinux : platform === 'windows' ? parseWindows : null;
-  if (!parser || !name || typeof text !== 'string') throw new Error('Invalid input file');
+  if (!parser || !name || typeof text !== 'string') throw new InputError('Invalid input file');
   const { events, errors } = parser(text, name, options);
   if (errors.length) {
     const first = errors[0];
-    throw new Error(name + ': ' + errors.length + ' parse errors. First at line '
+    throw new InputError(name + ': ' + errors.length + ' parse errors. First at line '
       + (first.line_number ?? 'unknown') + ': ' + first.reason);
   }
-  if (!events.length) throw new Error(name + ': no events');
+  if (!events.length) throw new InputError(name + ': no events');
   return { events, hash: createHash('sha256').update(text).digest('hex') };
 }
 

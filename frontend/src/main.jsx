@@ -1,0 +1,544 @@
+import React, { useState, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  LayoutDashboard,
+  ScrollText,
+  Upload,
+  Database,
+  ShieldAlert,
+  Monitor,
+  KeyRound,
+  RefreshCw,
+  Search,
+  ChevronRight,
+  ChevronLeft,
+  X,
+  Layers,
+  FileText,
+  Terminal,
+  UserPlus,
+  Fingerprint,
+  LockKeyhole,
+} from "lucide-react";
+import "@fontsource-variable/inter/index.css";
+import "./style.css";
+import { Charts } from "./Charts";
+
+const number = (n) => n.toLocaleString("en-US");
+const date = (t) =>
+  t == null ? "—" : new Date(t).toISOString().slice(0, 19).replace("T", " ");
+const title = (s) =>
+  s.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
+async function api(path, options) {
+  const r = await fetch("/api/" + path, options);
+  if (!r.headers.get("content-type")?.includes("application/json"))
+    throw Error("Local API unavailable. Check the console server.");
+  const data = await r.json();
+  if (!r.ok) throw Error(data.error || "Request failed");
+  return data;
+}
+
+function Modal({ close, children, label, wide }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      aria-label={label}
+      className={wide ? "wide" : ""}
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <div className="inside">
+        <button className="icon close" aria-label="Close" onClick={close}>
+          <X />
+        </button>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+function Evidence({ item }) {
+  const [rows, setRows] = useState(item.raw_log ? [item] : null),
+    [error, setError] = useState("");
+  useEffect(() => {
+    if (!item.raw_log)
+      api("alerts/" + item.id + "/evidence")
+        .then(setRows)
+        .catch((e) => setError(e.message));
+  }, [item]);
+  return (
+    <>
+      <div className="eyebrow">
+        {item.rule_id || "EVENT #" + item.id} / {item.host}
+      </div>
+      <h2>{item.title || title(item.event_type)}</h2>
+      <p>
+        {rows
+          ? rows.length +
+            " source record" +
+            (rows.length === 1 ? "" : "s") +
+            " · Times in UTC"
+          : error || "Fetching evidence…"}
+      </p>
+      {rows?.map((e) => (
+        <article key={e.id}>
+          <div className="spread">
+            <strong>{title(e.event_type)}</strong>
+            <small>{date(e.occurred_at_ms)}</small>
+          </div>
+          <p>
+            {[
+              e.username,
+              e.source_ip,
+              e.process_id && "PID " + e.process_id,
+              e.parent_process_id && "Parent PID " + e.parent_process_id,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <div className="file">
+            <FileText />
+            {e.source_file} · line {e.line_number}
+          </div>
+          <pre>{e.raw_log}</pre>
+        </article>
+      ))}
+    </>
+  );
+}
+
+function Import({ done }) {
+  const [file, setFile] = useState(null),
+    [platform, setPlatform] = useState("linux"),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function send(form) {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api(form ? "uploads" : "samples/load", {
+        method: "POST",
+        body: form,
+      });
+      done(
+        number(result.inserted) +
+          " events added · " +
+          number(result.skipped) +
+          " duplicates skipped",
+      );
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="eyebrow">LOCAL INGESTION</div>
+      <h2>Import logs</h2>
+      <p>Use synthetic data only. Files are processed on this machine.</p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(new FormData(e.currentTarget));
+        }}
+      >
+        <label className="drop">
+          <Upload />
+          <strong>{file?.name || "Choose a log file"}</strong>
+          <small>UTF-8 · LOG, TXT or JSON · Up to 10 MiB</small>
+          <input
+            aria-label="Log file"
+            type="file"
+            name="file"
+            required
+            accept=".log,.txt,.json"
+            onChange={(e) => {
+              const f = e.target.files[0];
+              setFile(f);
+              setPlatform(/\.json$/i.test(f?.name) ? "windows" : "linux");
+            }}
+          />
+        </label>
+        <label>
+          Log format
+          <select
+            name="platform"
+            value={platform}
+            onChange={(e) => setPlatform(e.target.value)}
+          >
+            <option value="linux">Linux auth / syslog</option>
+            <option value="windows">Windows Security JSON</option>
+          </select>
+        </label>
+        {platform === "linux" && (
+          <details>
+            <summary>Traditional syslog without a year?</summary>
+            <div className="pair">
+              <label>
+                Year
+                <input name="year" type="number" placeholder="2026" />
+              </label>
+              <label>
+                UTC offset
+                <input name="offset" placeholder="+05:30" />
+              </label>
+            </div>
+          </details>
+        )}
+        <button className="primary" disabled={busy || !file}>
+          {busy ? "Processing…" : "Upload logs"}
+        </button>
+      </form>
+      <hr />
+      <button disabled={busy} onClick={() => send(null)}>
+        <Database />
+        Load sample data
+      </button>
+      <p>
+        20,000 synthetic events with three planted incidents. Repeat imports
+        skip duplicates.
+      </p>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+
+function Queue({ logs, alerts, open, version }) {
+  const [q, setQ] = useState(""),
+    [filter, setFilter] = useState(""),
+    [page, setPage] = useState(0),
+    [data, setData] = useState(null),
+    [error, setError] = useState("");
+  const size = 15;
+  useEffect(() => {
+    if (!logs) return;
+    const ctrl = new AbortController();
+    setData(null);
+    setError("");
+    const timer = setTimeout(
+      () =>
+        api("logs?" + new URLSearchParams({ q, platform: filter, page }), {
+          signal: ctrl.signal,
+        })
+          .then(setData)
+          .catch((e) => {
+            if (!ctrl.signal.aborted) setError(e.message);
+          }),
+      180,
+    );
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [q, filter, page, version, logs]);
+  const matches = alerts.filter(
+    (a) =>
+      (!filter || a.severity === filter) &&
+      [a.title, a.rule_id, a.host, a.username, a.ip, a.platform]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()),
+  );
+  const total = logs ? data?.total : matches.length;
+  const rows = logs
+    ? data?.events
+    : matches.slice(page * size, (page + 1) * size);
+  const headers = logs
+    ? ["Event", "Host", "User", "Source", "Occurred (UTC)"]
+    : ["Alert", "Severity", "Host", "Evidence", "Last event (UTC)"];
+  return (
+    <section className="queue card">
+      <div className="toolbar">
+        <h2>
+          {logs ? "Log explorer" : "Alert queue"}{" "}
+          <em>{total == null ? "…" : number(total)}</em>
+        </h2>
+        <div className="controls">
+          <label className="search">
+            <Search />
+            <input
+              aria-label="Search"
+              type="search"
+              placeholder={logs ? "Search raw logs…" : "Search alerts…"}
+              maxLength={120}
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(0);
+              }}
+            />
+          </label>
+          <select
+            aria-label={logs ? "Platform" : "Severity"}
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">
+              {logs ? "All platforms" : "All severities"}
+            </option>
+            {(logs
+              ? ["linux", "windows"]
+              : ["critical", "high", "medium", "low"]
+            ).map((x) => (
+              <option value={x} key={x}>
+                {title(x)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="gridrow heads">
+        {headers.map((h) => (
+          <span key={h}>{h}</span>
+        ))}
+      </div>
+      {rows?.map((a) => {
+        const Icon = logs
+          ? FileText
+          : { PS001: Terminal, ADM001: UserPlus, BF001: Fingerprint }[
+              a.rule_id
+            ] || ShieldAlert;
+        return (
+          <button key={a.id} className="gridrow record" onClick={() => open(a)}>
+            <span className="subject">
+              <i className={a.rule_id}>
+                <Icon />
+              </i>
+              <span>
+                <strong>{logs ? title(a.event_type) : a.title}</strong>
+                <small>
+                  {logs ? "#" + a.id : a.rule_id} <b>·</b>{" "}
+                  {title(a.platform || "unknown")}
+                </small>
+              </span>
+            </span>
+            <span>
+              {logs ? (
+                a.host
+              ) : (
+                <span className={"severity " + a.severity}>
+                  {title(a.severity)}
+                </span>
+              )}
+            </span>
+            <span>{logs ? a.username || "—" : a.host}</span>
+            <span className="evidence">
+              {logs ? (
+                a.source_file
+              ) : (
+                <>
+                  <Layers />
+                  {a.evidence} {a.evidence === 1 ? "event" : "events"}
+                </>
+              )}
+            </span>
+            <span className="time">
+              {date(logs ? a.occurred_at_ms : a.occurred)}
+            </span>
+            <ChevronRight />
+          </button>
+        );
+      })}
+      {!rows?.length && (
+        <p className="empty">
+          {error ||
+            (rows
+              ? "No matching records. Try another filter or import logs."
+              : "Loading records…")}
+        </p>
+      )}
+      {total > size && (
+        <div className="pager">
+          <button disabled={!page} onClick={() => setPage(page - 1)}>
+            <ChevronLeft />
+            Previous
+          </button>
+          Page {page + 1} of {number(Math.ceil(total / size))}
+          <button
+            disabled={(page + 1) * size >= total}
+            onClick={() => setPage(page + 1)}
+          >
+            Next
+            <ChevronRight />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function App() {
+  const [logs, setLogs] = useState(location.hash === "#events"),
+    [data, setData] = useState(null),
+    [modal, setModal] = useState(null),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState("");
+  async function refresh() {
+    setBusy(true);
+    try {
+      const [overview, alerts] = await Promise.all([
+        api("overview"),
+        api("alerts"),
+      ]);
+      setData({ ...overview, alerts, time: Date.now() });
+      setError("");
+    } catch (e) {
+      setError("Could not reach the local API. Refresh to reconnect.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    refresh();
+    const sync = () => setLogs(location.hash === "#events");
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const stats = data?.stats;
+  const cards = [
+    [Database, "Events ingested", stats?.events],
+    [ShieldAlert, "Total alerts", stats?.alerts],
+    [KeyRound, "Failed logins", stats?.failures],
+    [Monitor, "Unique hosts", stats?.hosts],
+  ];
+  return (
+    <>
+      <header>
+        <div className="shell bar">
+          <a className="brand" href="#overview">
+            <svg viewBox="0 0 36 40" fill="none">
+              <path d="M18 2 34 8V19Q33 30 18 38Q3 30 2 19V8Z" fill="#0baf9d" />
+              <path
+                d="m9 14 9-4 9 4-18 9 9 5 9-5"
+                stroke="white"
+                strokeWidth="3.3"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Sentra
+          </a>
+          <nav>
+            <a className={!logs ? "active" : ""} href="#overview">
+              <LayoutDashboard />
+              Overview
+            </a>
+            <a className={logs ? "active" : ""} href="#events">
+              <ScrollText />
+              Events
+            </a>
+          </nav>
+          <span className="local">
+            <LockKeyhole />
+            Local only
+          </span>
+          <span className={"health " + (error ? "offline" : "")}>
+            <b />
+            {error ? "Offline" : data ? "Connected" : "Connecting"}
+          </span>
+        </div>
+      </header>
+      <main className="shell">
+        <div className="heading">
+          <div>
+            <h1>{logs ? "Event logs" : "Security overview"}</h1>
+            <p>
+              {data
+                ? "Synthetic data · " + date(data.time).slice(11) + " UTC"
+                : "Connecting to local database"}
+            </p>
+          </div>
+          <div className="actions">
+            <button
+              aria-label="Refresh"
+              title="Refresh"
+              disabled={busy}
+              onClick={refresh}
+            >
+              <RefreshCw className={busy ? "spin" : ""} />
+            </button>
+            <button className="primary" onClick={() => setModal("import")}>
+              <Upload />
+              Import logs
+            </button>
+          </div>
+        </div>
+        {(error || notice) && (
+          <div role="status" className={"notice " + (error ? "bad" : "")}>
+            {error || notice}
+            {!error && (
+              <button
+                className="icon"
+                aria-label="Dismiss"
+                onClick={() => setNotice("")}
+              >
+                <X />
+              </button>
+            )}
+          </div>
+        )}
+        {!logs && (
+          <>
+            <div className="metrics">
+              {cards.map(([Icon, label, value], i) => (
+                <div className={"card metric m" + i} key={label}>
+                  <i>
+                    <Icon />
+                  </i>
+                  <div>
+                    <span>{label}</span>
+                    <strong>{value == null ? "—" : number(value)}</strong>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {data && <Charts data={data} />}
+          </>
+        )}
+        {data && (
+          <Queue
+            key={String(logs)}
+            logs={logs}
+            alerts={data.alerts}
+            open={setModal}
+            version={data.time}
+          />
+        )}
+        <footer>
+          Sentra · SOC triage console <span>All timestamps in UTC</span>
+        </footer>
+      </main>
+      {modal && (
+        <Modal
+          label={modal === "import" ? "Import logs" : "Source evidence"}
+          wide={modal !== "import"}
+          close={() => setModal(null)}
+        >
+          {modal === "import" ? (
+            <Import
+              done={(msg) => {
+                setModal(null);
+                setNotice(msg);
+                refresh();
+              }}
+            />
+          ) : (
+            <Evidence item={modal} />
+          )}
+        </Modal>
+      )}
+    </>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);

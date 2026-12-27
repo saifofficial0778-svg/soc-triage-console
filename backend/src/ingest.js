@@ -1,3 +1,4 @@
+import { detectAdminAddition } from './rules/admin-addition.js';
 import { detectBruteForce } from './rules/brute-force.js';
 import { createHash } from 'node:crypto';
 import { parseLinux } from './parsers/linux.js';
@@ -38,6 +39,7 @@ export function ingestFiles(db, files) {
       }
     }
     detectBruteForce(db);
+    detectAdminAddition(db);
     db.exec('COMMIT');
     return { inserted, skipped: total - inserted };
   } catch (error) {

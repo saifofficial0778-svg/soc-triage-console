@@ -8,3 +8,4 @@ dist/
 data/
 uploads/
 *.log
+samples/synthetic/windows-normal.json

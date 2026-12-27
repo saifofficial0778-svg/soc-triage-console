@@ -1,3 +1,4 @@
+import { detectPowerShell } from './rules/powershell.js';
 import { detectAdminAddition } from './rules/admin-addition.js';
 import { detectBruteForce } from './rules/brute-force.js';
 import { createHash } from 'node:crypto';
@@ -40,6 +41,7 @@ export function ingestFiles(db, files) {
     }
     detectBruteForce(db);
     detectAdminAddition(db);
+    detectPowerShell(db);
     db.exec('COMMIT');
     return { inserted, skipped: total - inserted };
   } catch (error) {

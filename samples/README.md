@@ -4,13 +4,13 @@ Run `node scripts/generate-linux.mjs` from the repository root. It regenerates
 `samples/synthetic/linux-normal.log` in UTF-8 with one event per line, UTC
 timestamps and LF endings. The generated log is ignored by Git.
 
-| Planned source | Normal events | Reserved for incidents | Total |
+| Source | Normal events | Incident events | Total |
 | --- | ---: | ---: | ---: |
 | Linux | 9,994 | 6 | 10,000 |
 | Windows | 9,998 | 2 | 10,000 |
 
 Step 3A generates only the Linux baseline. The six reserved Linux events are
-five failed logins followed by a success. Windows will cover an administrator
+five failed logins followed by a success. Windows fixtures cover an administrator
 group addition and suspicious PowerShell activity.
 
 The baseline uses seed 42, fictional hosts and documentation IPs. It includes
@@ -26,3 +26,17 @@ sessions. Each session contains six records including sign-in, processes
 and sign-out. Every tenth session starts with an isolated failed login.
 The JSON array starts on line 1 and each subsequent event occupies one
 line starting at line 2. Windows paths inside records are simulated text.
+
+## Complete dataset
+
+From the repository root run `node backend/src/load-samples.js` or use
+`POST /api/samples/load`. Both generate the baselines in memory and read
+the two tracked files under `incidents/`. Repeating a load skips unchanged
+records. The complete dataset contains 10,000 events per platform.
+
+`ground-truth.json` is an evaluation key. Its line numbers are one-based
+within each incident file, including the opening JSON bracket on line 1.
+The three labels describe expected detections, not confirmed compromises.
+The PowerShell record contains an inert example of an encoded Get-Date
+invocation. No commands in the logs are executed. The loader does not read
+the key or insert alerts. Compare actual rule output to the key separately.

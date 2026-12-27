@@ -1,0 +1,9 @@
+{
+  "dataset": "synthetic-office-v1",
+  "totalEvents": 20000,
+  "expectedAlerts": [
+    {"scenario":"brute_force_then_success","file":"linux-incidents.log","lines":[1,2,3,4,5,6],"expected":"Five failed SSH logins and a success for dev from 192.0.2.240 within five minutes."},
+    {"scenario":"admin_group_addition","file":"windows-incidents.json","lines":[2],"expected":"lab-trainee added to the local Administrators group."},
+    {"scenario":"suspicious_powershell","file":"windows-incidents.json","lines":[3],"expected":"Encoded PowerShell invocation warrants review. The synthetic payload is only Get-Date."}
+  ]
+}

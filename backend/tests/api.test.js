@@ -22,12 +22,12 @@ test('sample load works twice, lists pages and checks database health', async t 
   assert.equal((await (await request('health')).json()).status, 'ok');
   const load = async () => (await request('samples/load', { method: 'POST' })).json();
   const first = await load();
-  assert.equal(first.inserted, 19992);
+  assert.equal(first.inserted, 20000);
   const second = await load();
   assert.equal(second.inserted, 0);
-  assert.equal(second.skipped, 19992);
+  assert.equal(second.skipped, 20000);
   const page = await (await request('events?limit=2&offset=1')).json();
-  assert.equal(page.total, 19992);
+  assert.equal(page.total, 20000);
   assert.equal(page.events.length, 2);
   assert.equal((await request('events?limit=101')).status, 400);
 });

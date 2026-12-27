@@ -1,3 +1,4 @@
+import { detectBruteForce } from './rules/brute-force.js';
 import { createHash } from 'node:crypto';
 import { parseLinux } from './parsers/linux.js';
 import { parseWindows } from './parsers/windows.js';
@@ -36,6 +37,7 @@ export function ingestFiles(db, files) {
         total++;
       }
     }
+    detectBruteForce(db);
     db.exec('COMMIT');
     return { inserted, skipped: total - inserted };
   } catch (error) {

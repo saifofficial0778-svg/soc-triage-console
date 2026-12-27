@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -46,4 +47,46 @@ test('failed migration rolls back schema changes', t => {
   assert.throws(() => migrate(db), /already exists/);
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, 0);
   assert.equal(db.prepare("SELECT name FROM sqlite_schema WHERE name='events'").get(), undefined);
+});
+
+test('upgrade preserves alerts and supports untriaged cases with exact evidence', t => {
+  const db = setup(t);
+  db.exec(readFileSync(new URL('../../database/migrations/001_events_alerts.sql', import.meta.url), 'utf8'));
+  db.exec(`
+    PRAGMA user_version = 1;
+    INSERT INTO alerts VALUES (1,'a','Test','high',1000);
+    INSERT INTO events (occurred_at_ms,platform,host,event_type,source_file,line_number,raw_log)
+    VALUES (900,'linux','lab','failure','sample.log',7,'failed');
+  `);
+  migrate(db);
+  db.exec('INSERT INTO cases (alert_id,created_at_ms) VALUES (1,1001)');
+  assert.equal(db.prepare('SELECT status FROM cases').get().status, 'untriaged');
+  assert.throws(() => db.exec('UPDATE cases SET assigned_to=99'), /FOREIGN KEY/);
+  db.exec('INSERT INTO case_evidence VALUES (1,1)');
+  assert.throws(() => db.exec('INSERT INTO case_evidence VALUES (1,1)'), /UNIQUE/);
+  assert.equal(db.prepare('SELECT line_number FROM events JOIN case_evidence ON event_id=events.id').get().line_number, 7);
+  assert.equal(migrate(db), false);
+});
+
+test('override records who, when, why and both verdicts automatically', t => {
+  const db = setup(t);
+  migrate(db);
+  db.exec(`
+    INSERT INTO users (username,password_hash) VALUES ('test',hex(randomblob(32)));
+    INSERT INTO alerts VALUES (1,'a','Test','high',1000);
+    INSERT INTO cases (alert_id,created_at_ms,status,ai_verdict,confidence)
+    VALUES (1,1001,'in_review','true_positive',0.87);
+  `);
+  const decide = db.prepare(`UPDATE cases SET status='reviewed', human_verdict='false_positive',
+    decided_by=1, decided_at_ms=1100, decision_reason=? WHERE id=1`);
+  assert.throws(() => decide.run(''), /CHECK/);
+  decide.run('Verified with employee');
+  const entry = db.prepare('SELECT * FROM case_history').get();
+  assert.deepEqual({...entry}, {
+    id: 1, case_id: 1, actor_id: 1, action: 'overridden', occurred_at_ms: 1100,
+    previous_value: 'true_positive', new_value: 'false_positive', note: 'Verified with employee'
+  });
+  assert.equal(db.prepare('SELECT ai_verdict FROM cases').get().ai_verdict, 'true_positive');
+  assert.throws(() => db.exec("UPDATE cases SET status='closed'"), /CHECK/);
+  db.exec("UPDATE cases SET status='closed', close_reason='Reviewed evidence'");
 });

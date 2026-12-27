@@ -1,18 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { openDatabase } from './db.js';
 
+const migrations = ['001_events_alerts.sql', '002_cases.sql'];
+
 export function migrate(db) {
   db.exec('BEGIN IMMEDIATE');
   try {
     const { user_version } = db.prepare('PRAGMA user_version').get();
-    if (user_version > 1) throw new Error('Database is newer than this application');
-    if (user_version === 0) {
-      const file = new URL('../../database/migrations/001_events_alerts.sql', import.meta.url);
+    if (user_version > migrations.length) throw new Error('Database is newer than this application');
+    for (let i = user_version; i < migrations.length; i++) {
+      const file = new URL('../../database/migrations/' + migrations[i], import.meta.url);
       db.exec(readFileSync(file, 'utf8'));
-      db.exec('PRAGMA user_version = 1');
+      db.exec('PRAGMA user_version = ' + (i + 1));
     }
     db.exec('COMMIT');
-    return user_version === 0;
+    return user_version < migrations.length;
   } catch (error) {
     db.exec('ROLLBACK');
     throw error;
@@ -22,7 +24,8 @@ export function migrate(db) {
 if (import.meta.main) {
   const db = openDatabase();
   try {
-    console.log(migrate(db) ? 'Applied migration 001' : 'Schema already at version 1');
+    const changed = migrate(db);
+    console.log(changed ? 'Updated schema to version' : 'Schema already at version', migrations.length);
     const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").all();
     console.log('Tables:', tables.map(row => row.name).join(', '));
   } finally {

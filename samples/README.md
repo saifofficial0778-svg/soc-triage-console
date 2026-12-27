@@ -40,3 +40,27 @@ The three labels describe expected detections, not confirmed compromises.
 The PowerShell record contains an inert example of an encoded Get-Date
 invocation. No commands in the logs are executed. The loader does not read
 the key or insert alerts. Compare actual rule output to the key separately.
+
+## Detection evaluation
+
+Run `node backend/src/evaluate.js` from the repository root. The command
+loads the fixtures in a fresh in-memory SQLite database and reads the
+answer key after detection. It leaves the local console database unchanged.
+
+| Scenario | Rule | Expected file and lines | Observed |
+| --- | --- | --- | --- |
+| Failed SSH logins followed by success | BF001 | linux-incidents.log 1–6 | Matched |
+| Local Administrators membership | ADM001 | windows-incidents.json 2 | Matched |
+| Encoded PowerShell indicator | PS001 | windows-incidents.json 3 | Matched |
+
+The baseline run produced three matches, no extra alerts and no misses.
+Precision, recall and F1 were each 100% on these three planted scenarios.
+Each expected incident matches one alert with the same rule and exact
+evidence references in any order. Extra alerts (including duplicates) count
+as false positives. Unmatched expectations count as misses. A wrong evidence
+set can therefore produce both an extra alert and a miss. The command exits
+with code 1 on a mismatch.
+
+These are rule detection scores on a small synthetic dataset. The harmless
+PowerShell example tests a review indicator. This evaluation does not
+measure malicious intent, AI verdict quality or performance on unseen logs.

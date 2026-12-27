@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { openDatabase } from './db.js';
 
-const migrations = ['001_events_alerts.sql', '002_cases.sql'];
+const migrations = ['001_events_alerts.sql', '002_cases.sql', '003_agent.sql'];
 
 export function migrate(db) {
   db.exec('BEGIN IMMEDIATE');

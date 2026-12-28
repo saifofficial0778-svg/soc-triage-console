@@ -6,6 +6,7 @@ import { SystemMessage, HumanMessage, ToolMessage } from '@langchain/core/messag
 import { withLocalModel, validateCall } from './tool-preview.js';
 
 const maxCalls = 6;
+const maxCorrections = 2;
 const State = Annotation.Root({
   messages: Annotation(),
   steps: Annotation(),
@@ -36,6 +37,19 @@ export async function investigate(bound, alert, tools, signal, timeoutMs=toolTim
   // LangGraph can abort before returning state. Keep a per-run snapshot for the UI.
   let completed = [];
   let activeTool = null;
+  let corrections=0, attempts=0, awaitingCorrection=false;
+  function retry(messages,reason,pending) {
+    if (corrections>=maxCorrections || attempts>=maxCalls) return {stop:reason};
+    corrections++;
+    awaitingCorrection=true;
+    activeTool=null;
+    const content='Request rejected: '+reason+'. Choose one different valid lookup. Use only original alert event IDs and IPs. Never use a PID as an event ID.';
+    trace?.add('error',{reason,correction:corrections},pending?.name);
+    const feedback=pending
+      ? new ToolMessage({tool_call_id:pending.id,name:pending.name,content,status:'error'})
+      : new HumanMessage(content);
+    return {messages:[...messages,feedback],pending:null};
+  }
   async function modelNode({messages,steps}) {
     // Once every available tool ran and all supplied events were retrieved,
     // move to the separate structured verdict call without asking for another lookup.
@@ -54,18 +68,19 @@ export async function investigate(bound, alert, tools, signal, timeoutMs=toolTim
       return {stop:signal.aborted ? 'timeout' : 'model_error'};
     }
     if (!reply.invalid_tool_calls?.length && !reply.tool_calls?.length) {
-      return {stop:steps.length && reply.content?.trim?.() === 'DONE' ? 'finished' : 'no_call'};
+      return {stop:!awaitingCorrection && steps.length && reply.content?.trim?.() === 'DONE' ? 'finished' : 'no_call'};
     }
+    attempts++;
     let call;
     try {
       call = validateCall(reply,tools);
     } catch (error) {
-      if (error.status===422 && steps.length) return {stop:'blocked'};
+      if (error.status===422) return retry(messages,'blocked');
       throw error;
     }
     if (steps.some(step=>step.name===call.name &&
-        JSON.stringify(step.args)===JSON.stringify(call.args))) return {stop:'repeat'};
-    const id = reply.tool_calls[0].id || 'step-'+(steps.length+1);
+        JSON.stringify(step.args)===JSON.stringify(call.args))) return retry(messages,'repeat');
+    const id = reply.tool_calls[0].id || 'step-'+attempts;
     reply.tool_calls[0].id = id;
     return {messages:[...messages,reply],pending:{...call,id}};
   }
@@ -85,24 +100,25 @@ export async function investigate(bound, alert, tools, signal, timeoutMs=toolTim
     } catch (error) {
       if (signal.aborted) return {stop:'timeout'};
       if (deadline.aborted || error.status===504) return {stop:'tool_timeout'};
-      if (error.status===403) return {stop:'blocked'};
+      if (error.status===403) return retry(messages,'blocked',pending);
       return {stop:'tool_error'};
     }
     const feedback = new ToolMessage({tool_call_id:id,name,content:observation(result)});
     const durationMs = Math.round(performance.now()-started);
     const next = [...steps,{name,args,result,durationMs}];
     trace?.add('tool_result',next.at(-1),name,durationMs);
+    awaitingCorrection=false;
     completed = next;
     activeTool = null;
     return {messages:[...messages,feedback],steps:next,pending:null,
-      stop:next.length>=maxCalls ? 'limit' : null};
+      stop:attempts>=maxCalls ? 'limit' : null};
   }
 
   const graph = new StateGraph(State)
     .addNode('model',modelNode)
     .addNode('tool',toolNode)
     .addEdge(START,'model')
-    .addConditionalEdges('model',s=>s.stop ? END : 'tool')
+    .addConditionalEdges('model',s=>s.stop ? END : s.pending ? 'tool' : 'model')
     .addConditionalEdges('tool',s=>s.stop ? END : 'model')
     .compile();
   try {

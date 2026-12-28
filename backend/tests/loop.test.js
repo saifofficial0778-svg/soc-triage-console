@@ -69,7 +69,26 @@ test('loop returns feedback, rejects invalid calls and bounds repeated or excess
   const capped=await run(()=>call('log_search',{minutesBefore:++n}));
   assert.equal(capped.stop,'limit');
   assert.equal(n,6);
-  await assert.rejects(run(()=>call('constructor',{})),{status:422});
+  let rejected=0;
+  const invalid=await run(()=>{rejected++;return call('constructor',{})});
+  assert.equal(rejected,3);
+  assert.equal(invalid.stop,'blocked');
+  assert.equal(invalid.steps.length,0);
+  const ps=db.prepare("SELECT id FROM alerts WHERE rule_id='PS001'").get().id;
+  let turn=0;
+  const fixed=await runLoop(ps,path,()=>({bindTools:()=>({invoke(messages){
+    turn++;
+    if(turn===1) return call('process_tree',{eventId:9999});
+    if(turn===2){
+      assert.ok(messages.at(-1) instanceof ToolMessage);
+      assert.equal(messages.at(-1).status,'error');
+      return call('process_tree',{eventId:JSON.parse(messages[1].content).events[0].eventId});
+    }
+    return new AIMessage('DONE');
+  }})}));
+  assert.equal(fixed.stop,'finished');
+  assert.equal(fixed.steps.length,1);
+  assert.notEqual(fixed.steps[0].args.eventId,9999);
   assert.equal(db.prepare('SELECT count(*) n FROM cases').get().n,0);
 });
 import { investigate } from '../src/agent/loop.js';

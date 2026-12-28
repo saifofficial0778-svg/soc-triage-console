@@ -38,3 +38,28 @@ test('auto queue deduplicates, survives restart, serializes, and records fallbac
   assert.equal(count('agent_runs'),3);
   assert.equal(db.prepare("SELECT count(*) n FROM cases WHERE status='untriaged'").get().n,3);
 });
+
+test('unreachable Ollama endpoint saves an untriaged case and releases the next job',async t=>{
+  const {ChatOllama}=await import('@langchain/ollama');
+  const {createServer}=await import('node:net');
+  const {once}=await import('node:events');
+  const server=createServer().listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const baseUrl='http://127.0.0.1:'+server.address().port;
+  await new Promise(resolve=>server.close(resolve));
+  const dir=mkdtempSync(join(import.meta.dirname,'offline-'));
+  const db=new DatabaseSync(join(dir,'test.sqlite'));
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true,maxRetries:3})});
+  migrate(db);
+  loadSamples(db);
+  const offline=()=>new ChatOllama({model:'qwen2.5:7b',baseUrl,maxRetries:0});
+  for(let i=1;i<=2;i++){
+    assert.equal(await processNext(db,offline),true);
+    const row=db.prepare('SELECT c.status,c.ai_verdict,r.error_message FROM agent_runs r JOIN cases c ON c.id=r.case_id WHERE r.id=?').get(i);
+    assert.equal(row.status,'untriaged');
+    assert.equal(row.ai_verdict,null);
+    assert.equal(row.error_message,'model_error');
+    assert.ok(db.prepare("SELECT 1 FROM agent_trace_steps WHERE run_id=? AND kind='error'").get(i));
+  }
+  assert.equal(db.prepare('SELECT count(*) n FROM investigation_queue').get().n,1);
+});

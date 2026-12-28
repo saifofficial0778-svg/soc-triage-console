@@ -129,7 +129,7 @@ export function TraceEntry({row}) {
     text=c.calls?.length ? "Requested "+c.calls.map(call=>human(call.name)).join(", ") :
       c.content==="DONE"?"Finished gathering evidence":"Returned a response for validation";
   } else if(kind==="prompt") text=count(c.length,"message")+" sent to the local model";
-  else if(kind==="error") text=human(c.reason);
+  else if(kind==="error") text=human(c.reason)+(c.correction?" / Correction requested ("+c.correction+" of 2)":"");
   else if(kind==="verdict") text=human(c.assessment.verdict??"untriaged");
   return <>
     <strong>{human(kind)} {row.tool_name && human(row.tool_name)}</strong>

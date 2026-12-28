@@ -20,4 +20,15 @@ try {
     await page.setViewportSize({width,height:850});
     assert.ok(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
   }
+  assert.ok(data.steps.every(s=>Number.isFinite(s.durationMs)));
+  // Simulate a timeout after one good result without changing the live model.
+  await page.route('**/tool-loop',route=>route.fulfill({json:{
+    ...data,stop:'tool_timeout',failedTool:'past_cases',steps:data.steps.slice(0,1)
+  }}));
+  await page.getByText('Run investigation').click();
+  await page.getByText(/Tool exceeded three seconds/).waitFor({timeout:5000});
+  assert.match(await page.locator('.tool-preview summary').innerText(),/ms/);
+  assert.ok(await page.getByText('Stopped at past_cases').isVisible());
+  assert.ok(await page.getByText('Run investigation').isEnabled());
+  console.log('Timeout UI passed');
 }finally{await browser.close()}

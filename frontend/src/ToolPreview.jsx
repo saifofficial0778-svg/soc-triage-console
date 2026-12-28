@@ -47,17 +47,22 @@ export function ToolPreview({ item, api }) {
       {data?.steps && (
         <article>
           <div className="eyebrow">Investigation timeline</div>
-          <h2>{data.steps.length} tool calls · {(data.durationMs/1000).toFixed(1)} s</h2>
+          <h2>{data.steps.length} completed · {(data.durationMs/1000).toFixed(1)} s</h2>
           <p role="status">{{
+            timeout:"Investigation reached the two-minute limit. Review completed steps before retrying.",
+            tool_timeout:"Tool exceeded three seconds. Investigation incomplete.",
+            tool_error:"Tool failed. Investigation incomplete.",
+            model_error:"Local model failed. Check Ollama and retry.",
             finished:"Model finished the investigation.",
             blocked:"Stopped before an invalid or out-of-scope lookup.",
             limit:"Stopped at the six-call limit.",
             repeat:"Stopped before repeating the same lookup.",
             no_call:"Model returned no tool call or completion signal."
           }[data.stop]}</p>
+          {data.failedTool && <p>Stopped at <strong>{data.failedTool}</strong></p>}
           {data.steps.map((step,i)=>(
             <details key={i}>
-              <summary>{i+1}. {step.name}</summary>
+              <summary>{i+1}. {step.name} · {step.durationMs} ms</summary>
               <strong>Validated arguments</strong>
               <pre>{JSON.stringify(step.args,null,2)}</pre>
               <strong>Tool result</strong>

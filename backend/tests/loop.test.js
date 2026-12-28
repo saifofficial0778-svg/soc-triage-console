@@ -44,3 +44,34 @@ test('loop returns feedback, rejects invalid calls and bounds repeated or excess
   await assert.rejects(run(()=>call('constructor',{})),{status:422});
   assert.equal(db.prepare('SELECT count(*) n FROM cases').get().n,0);
 });
+import { investigate } from '../src/agent/loop.js';
+import { runWorker } from '../src/agent/tools/run-worker.js';
+
+test('failed investigations preserve completed steps and hide internal errors',async()=>{
+  for (const reason of ['tool_timeout','tool_error','model_error','timeout']) {
+    const controller=new AbortController();
+    const schema={safeParse:data=>({success:true,data})};
+    const tools={
+      first:{schema,invoke:async()=>JSON.stringify({ok:true})},
+      second:{schema,invoke:async()=>{
+        if(reason==='tool_error') throw Error('private');
+        const url=new URL('data:text/javascript,setInterval(()=>{},1000)');
+        return runWorker(url,{});
+      }}
+    };
+    const model={invoke:async messages=>{
+      if(messages.length>2){
+        if(reason==='model_error') throw Error('private');
+        if(reason==='timeout') controller.abort();
+      }
+      const name=messages.length===2?'first':'second';
+      return new AIMessage({content:'',tool_calls:[{name,args:{},id:name}]});
+    }};
+    const result=await investigate(model,{},tools,controller.signal,75);
+    assert.equal(result.stop,reason);
+    assert.equal(result.steps.length,1);
+    assert.ok(result.steps[0].durationMs>=0);
+    assert.equal(result.failedTool,reason.startsWith('tool_')?'second':null);
+    assert.ok(!JSON.stringify(result).includes('private'));
+  }
+});

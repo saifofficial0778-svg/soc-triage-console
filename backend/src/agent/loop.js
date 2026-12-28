@@ -1,4 +1,5 @@
 import './local-tracing.js';
+import { withDeadline, toolTimeoutMs } from './tools/run-worker.js';
 import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
 import { SystemMessage, HumanMessage, ToolMessage } from '@langchain/core/messages';
 import { withLocalModel, validateCall } from './tool-preview.js';
@@ -30,11 +31,19 @@ function observation(result) {
   return JSON.stringify({truncated:true,excerpt:text.slice(0,740)});
 }
 
-async function investigate(bound, alert, tools, signal) {
+export async function investigate(bound, alert, tools, signal, timeoutMs=toolTimeoutMs) {
+  // LangGraph can abort before returning state. Keep a per-run snapshot for the UI.
+  let completed = [];
+  let activeTool = null;
   async function modelNode({messages,steps}) {
-    const reply = await bound.invoke(messages,{signal});
+    let reply;
+    try {
+      reply = await bound.invoke(messages,{signal});
+    } catch {
+      return {stop:signal.aborted ? 'timeout' : 'model_error'};
+    }
     if (!reply.invalid_tool_calls?.length && !reply.tool_calls?.length) {
-      return {stop:reply.content?.trim?.() === 'DONE' ? 'finished' : 'no_call'};
+      return {stop:steps.length && reply.content?.trim?.() === 'DONE' ? 'finished' : 'no_call'};
     }
     let call;
     try {
@@ -53,15 +62,25 @@ async function investigate(bound, alert, tools, signal) {
   async function toolNode({messages,steps,pending}) {
     signal.throwIfAborted();
     const {name,args,id} = pending;
+    activeTool = name;
+    const started = performance.now();
+    const deadline = AbortSignal.any([signal,AbortSignal.timeout(timeoutMs)]);
     let result;
     try {
-      result = JSON.parse(await tools[name].invoke(args,{signal}));
+      const output = await withDeadline(deadline,()=>tools[name].invoke(args,{signal:deadline}));
+      deadline.throwIfAborted();
+      result = JSON.parse(output);
     } catch (error) {
+      if (signal.aborted) return {stop:'timeout'};
+      if (deadline.aborted || error.status===504) return {stop:'tool_timeout'};
       if (error.status===403) return {stop:'blocked'};
-      throw error;
+      return {stop:'tool_error'};
     }
     const feedback = new ToolMessage({tool_call_id:id,name,content:observation(result)});
-    const next = [...steps,{name,args,result}];
+    const durationMs = Math.round(performance.now()-started);
+    const next = [...steps,{name,args,result,durationMs}];
+    completed = next;
+    activeTool = null;
     return {messages:[...messages,feedback],steps:next,pending:null,
       stop:next.length>=maxCalls ? 'limit' : null};
   }
@@ -73,11 +92,16 @@ async function investigate(bound, alert, tools, signal) {
     .addConditionalEdges('model',s=>s.stop ? END : 'tool')
     .addConditionalEdges('tool',s=>s.stop ? END : 'model')
     .compile();
-  const {steps,stop} = await graph.invoke({
-    messages:[new SystemMessage(instructions),new HumanMessage(JSON.stringify(alert))],
-    steps:[],stop:null
-  },{signal,recursionLimit:2*maxCalls+2});
-  return {steps,stop};
+  try {
+    const {steps,stop} = await graph.invoke({
+      messages:[new SystemMessage(instructions),new HumanMessage(JSON.stringify(alert))],
+      steps:[],stop:null
+    },{signal,recursionLimit:2*maxCalls+2});
+    return {steps,stop,failedTool:activeTool};
+  } catch (error) {
+    if (!signal.aborted) throw error;
+    return {steps:completed,stop:'timeout',failedTool:activeTool};
+  }
 }
 
 export function runLoop(alertId,path,makeModel) {

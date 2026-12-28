@@ -1,3 +1,4 @@
+import { processTree } from './agent/tools/process-tree.js';
 import { lookupIpReputation } from './agent/tools/ip-reputation.js';
 import { searchLogs, SearchError } from './agent/tools/log-search.js';
 import { Router } from 'express';
@@ -69,6 +70,15 @@ export function dashboard(db) {
     } catch (error) {
       if (!(error instanceof SearchError)) throw error;
       res.status(error.status).json({ error: error.message });
+    }
+  });
+  router.get('/alerts/:id/process-tree/:eventId', async (req,res) => {
+    const parse = value => /^\d+$/.test(value) ? Number(value) : NaN;
+    try {
+      res.json(await processTree(parse(req.params.id),parse(req.params.eventId),db.location()));
+    } catch (error) {
+      if (!(error instanceof SearchError)) throw error;
+      res.status(error.status).json({ error:error.message });
     }
   });
   return router;

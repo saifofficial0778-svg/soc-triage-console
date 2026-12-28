@@ -1,3 +1,4 @@
+import { PastCases } from "./PastCases";
 import { ProcessTree } from "./ProcessTree";
 import { Reputation } from "./Reputation";
 import React, { useState, useEffect, useRef } from "react";
@@ -102,9 +103,17 @@ function Evidence({ item }) {
           <button aria-pressed={tab === "tree"} onClick={() => setTab("tree")}>
             Process tree
           </button>{" "}
+          <button
+            aria-pressed={tab === "history"}
+            onClick={() => setTab("history")}
+          >
+            Past cases
+          </button>{" "}
         </div>
       )}
-      {tab === "tree" ? (
+      {tab === "history" ? (
+        <PastCases item={item} api={api} date={date} title={title} />
+      ) : tab === "tree" ? (
         <ProcessTree
           item={item}
           rows={rows}

@@ -1,0 +1,36 @@
+.log-tabs button {
+  padding-inline: 10px;
+}
+.history-search .matches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+  color: var(--sub);
+  font-size: 12px;
+}
+.matches span {
+  background: #def5f1;
+  color: #046d64;
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-weight: 550;
+}
+.history-search .decision {
+  background: #f3f6fa;
+  color: #334459;
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  white-space: pre-wrap;
+  margin: 10px 0 16px;
+}
+@media (max-width: 600px) {
+  .log-tabs button:last-child {
+    grid-column: 1/-1;
+  }
+  .log-tabs button {
+    padding-inline: 3px;
+  }
+}

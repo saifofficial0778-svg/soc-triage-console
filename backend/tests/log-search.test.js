@@ -1,3 +1,4 @@
+import { createLogSearchTool } from '../src/agent/tools/log-search-tool.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -47,6 +48,34 @@ test('alert log search', async t => {
     const p = await searchLogs({alertId:id('PS001')},path);
     assert.equal(p.ip,null);
     assert.ok(p.events.some(e=>e.process_id===5000));
+  });
+
+  await t.test('LangChain tool defaults and explicit scopes agree with the core function', async () => {
+    const tool = createLogSearchTool(alertId, path);
+    assert.equal(tool.name, 'log_search');
+    for (const args of [{}, { scope: 'host', minutesBefore: 60, minutesAfter: 60 }]) {
+      const actual = JSON.parse(await tool.invoke(args));
+      const direct = await searchLogs({ alertId, ...args }, path);
+      assert.deepEqual(actual, direct);
+    }
+  });
+
+  await t.test('LangChain rejects attempts to override context and invalid parameters', async () => {
+    const tool = createLogSearchTool(alertId, path);
+    assert.throws(() => createLogSearchTool(0, path), /Invalid alert ID/);
+    for (const args of [{alertId:id('PS001')}, {databasePath:'other'}, {sql:'SELECT 1'},
+      {scope:'all'}, {minutesBefore:-1}, {minutesAfter:61}, {minutesBefore:1.5}, {minutesAfter:'5'}]) {
+      await assert.rejects(tool.invoke(args), /schema/i);
+    }
+  });
+
+  await t.test('structured tool calls preserve the bound alert and call ID', async () => {
+    const logTool = createLogSearchTool(id('PS001'), path);
+    const reply = await logTool.invoke({
+      type:'tool_call', id:'test-call', name:'log_search', args:{scope:'host'}
+    });
+    assert.equal(reply.tool_call_id,'test-call');
+    assert.equal(JSON.parse(reply.content).alertId,id('PS001'));
   });
 
   await t.test('HTTP requests validate IDs, bounds and scope',async () => {

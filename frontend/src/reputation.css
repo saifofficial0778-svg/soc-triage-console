@@ -1,0 +1,71 @@
+.rep-controls {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  margin: 20px 0;
+}
+.rep-controls label {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+.rep > p:first-child,
+.rep-result > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rep-result,
+.rep-empty {
+  background: #f2f6fa;
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+.rep-result.suspicious {
+  background: #fff2ed;
+  color: #aa401c;
+}
+.rep-result.trusted {
+  background: #e6f9f4;
+  color: #036658;
+}
+.rep-result strong {
+  font-size: 17px;
+}
+.rep-result p {
+  color: #26374c;
+  font-size: 14px;
+  margin: 10px 0 14px;
+}
+.rep-result small {
+  display: block;
+  color: #4a5b6b;
+}
+.rep-empty {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+}
+@media (max-width: 540px) {
+  .log-tabs {
+    gap: 0;
+    flex-wrap: wrap;
+  }
+  .log-tabs button {
+    padding: 0 5px;
+    font-size: 11px;
+    flex: auto;
+  }
+  .log-tabs button svg {
+    display: none;
+  }
+  .rep-controls {
+    display: grid;
+    align-items: stretch;
+  }
+}

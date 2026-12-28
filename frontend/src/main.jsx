@@ -1,3 +1,4 @@
+import { Reputation } from "./Reputation";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -67,7 +68,7 @@ function Modal({ close, children, label, wide }) {
 }
 
 function Evidence({ item }) {
-  const [searching, setSearching] = useState(false);
+  const [tab, setTab] = useState("evidence");
   const [rows, setRows] = useState(item.raw_log ? [item] : null),
     [error, setError] = useState("");
   useEffect(() => {
@@ -84,16 +85,31 @@ function Evidence({ item }) {
       <h2>{item.title || title(item.event_type)}</h2>
       {!item.raw_log && (
         <div className="log-tabs">
-          <button aria-pressed={!searching} onClick={() => setSearching(false)}>
+          <button
+            aria-pressed={tab === "evidence"}
+            onClick={() => setTab("evidence")}
+          >
             Evidence
           </button>
-          <button aria-pressed={searching} onClick={() => setSearching(true)}>
+          <button aria-pressed={tab === "logs"} onClick={() => setTab("logs")}>
             <Search />
             Log search
           </button>
+          <button aria-pressed={tab === "ip"} onClick={() => setTab("ip")}>
+            IP reputation
+          </button>{" "}
         </div>
       )}
-      {searching ? (
+      {tab === "ip" ? (
+        <Reputation
+          item={item}
+          rows={rows}
+          error={error}
+          api={api}
+          date={date}
+          title={title}
+        />
+      ) : tab === "logs" ? (
         <LogSearch item={item} api={api} date={date} title={title} />
       ) : (
         <>

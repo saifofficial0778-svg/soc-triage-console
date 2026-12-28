@@ -1,3 +1,4 @@
+import { searchLogs, SearchError } from './agent/tools/log-search.js';
 import { Router } from 'express';
 
 export function dashboard(db) {
@@ -44,6 +45,21 @@ export function dashboard(db) {
     const total = db.prepare('SELECT count(*) AS n'+where).get(...args).n;
     const events = db.prepare('SELECT *'+where+' ORDER BY occurred_at_ms DESC,id DESC LIMIT 15 OFFSET ?').all(...args,15*Number(page));
     res.json({total,events});
+  });
+  router.get('/alerts/:id/logs', async (req, res) => {
+    const number = value => value === undefined ? undefined :
+      typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
+    try {
+      res.json(await searchLogs({
+        alertId: number(req.params.id),
+        minutesBefore: number(req.query.minutesBefore),
+        minutesAfter: number(req.query.minutesAfter),
+        scope: req.query.scope
+      }, db.location()));
+    } catch (error) {
+      if (!(error instanceof SearchError)) throw error;
+      res.status(error.status).json({ error: error.message });
+    }
   });
   return router;
 }

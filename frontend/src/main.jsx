@@ -1,3 +1,4 @@
+import { ProcessTree } from "./ProcessTree";
 import { Reputation } from "./Reputation";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -98,9 +99,20 @@ function Evidence({ item }) {
           <button aria-pressed={tab === "ip"} onClick={() => setTab("ip")}>
             IP reputation
           </button>{" "}
+          <button aria-pressed={tab === "tree"} onClick={() => setTab("tree")}>
+            Process tree
+          </button>{" "}
         </div>
       )}
-      {tab === "ip" ? (
+      {tab === "tree" ? (
+        <ProcessTree
+          item={item}
+          rows={rows}
+          error={error}
+          api={api}
+          date={date}
+        />
+      ) : tab === "ip" ? (
         <Reputation
           item={item}
           rows={rows}

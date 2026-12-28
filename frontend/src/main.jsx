@@ -1,3 +1,4 @@
+import { EvidenceCheck } from "./EvidenceCheck";
 import { PastCases } from "./PastCases";
 import { ProcessTree } from "./ProcessTree";
 import { Reputation } from "./Reputation";
@@ -109,9 +110,17 @@ function Evidence({ item }) {
           >
             Past cases
           </button>{" "}
+          <button
+            aria-pressed={tab === "check"}
+            onClick={() => setTab("check")}
+          >
+            Check IDs
+          </button>{" "}
         </div>
       )}
-      {tab === "history" ? (
+      {tab === "check" ? (
+        <EvidenceCheck item={item} rows={rows} error={error} api={api} />
+      ) : tab === "history" ? (
         <PastCases item={item} api={api} date={date} title={title} />
       ) : tab === "tree" ? (
         <ProcessTree

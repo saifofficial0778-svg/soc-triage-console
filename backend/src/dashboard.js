@@ -1,3 +1,4 @@
+import { lookupPastCases } from './agent/tools/past-cases.js';
 import { processTree } from './agent/tools/process-tree.js';
 import { lookupIpReputation } from './agent/tools/ip-reputation.js';
 import { searchLogs, SearchError } from './agent/tools/log-search.js';
@@ -76,6 +77,16 @@ export function dashboard(db) {
     const parse = value => /^\d+$/.test(value) ? Number(value) : NaN;
     try {
       res.json(await processTree(parse(req.params.id),parse(req.params.eventId),db.location()));
+    } catch (error) {
+      if (!(error instanceof SearchError)) throw error;
+      res.status(error.status).json({ error:error.message });
+    }
+  });
+  router.get('/alerts/:id/past-cases', async (req,res) => {
+    const parse = value => typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
+    const limit = req.query.limit === undefined ? 5 : parse(req.query.limit);
+    try {
+      res.json(await lookupPastCases(parse(req.params.id),limit,db.location()));
     } catch (error) {
       if (!(error instanceof SearchError)) throw error;
       res.status(error.status).json({ error:error.message });

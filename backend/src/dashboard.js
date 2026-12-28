@@ -1,3 +1,4 @@
+import { runToolPreview } from './agent/tool-preview.js';
 import { createInvestigation } from './agent/investigation.js';
 import { lookupPastCases } from './agent/tools/past-cases.js';
 import { processTree } from './agent/tools/process-tree.js';
@@ -103,6 +104,16 @@ export function dashboard(db) {
       const run = createInvestigation(id, db.location());
       const logs = JSON.parse(await run.tools.log_search.invoke({}));
       res.json({...run.validate(ids), retrieved:logs.events.map(e=>e.id), truncated:logs.truncated});
+    } catch (error) {
+      if (!(error instanceof SearchError)) throw error;
+      res.status(error.status).json({error:error.message});
+    }
+  });
+  router.post('/alerts/:id/tool-preview', async (req,res) => {
+    if (!req.is('application/json')) return res.status(415).json({ error:'Expected JSON' });
+    const id = /^\d+$/.test(req.params.id) ? Number(req.params.id) : NaN;
+    try {
+      res.json(await runToolPreview(id,db.location()));
     } catch (error) {
       if (!(error instanceof SearchError)) throw error;
       res.status(error.status).json({error:error.message});

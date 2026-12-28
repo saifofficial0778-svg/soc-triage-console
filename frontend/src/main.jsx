@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
+import { LogSearch } from "./LogSearch";
 import { Charts } from "./Charts";
 
 const number = (n) => n.toLocaleString("en-US");
@@ -66,6 +67,7 @@ function Modal({ close, children, label, wide }) {
 }
 
 function Evidence({ item }) {
+  const [searching, setSearching] = useState(false);
   const [rows, setRows] = useState(item.raw_log ? [item] : null),
     [error, setError] = useState("");
   useEffect(() => {
@@ -80,37 +82,55 @@ function Evidence({ item }) {
         {item.rule_id || "EVENT #" + item.id} / {item.host}
       </div>
       <h2>{item.title || title(item.event_type)}</h2>
-      <p>
-        {rows
-          ? rows.length +
-            " source record" +
-            (rows.length === 1 ? "" : "s") +
-            " · Times in UTC"
-          : error || "Fetching evidence…"}
-      </p>
-      {rows?.map((e) => (
-        <article key={e.id}>
-          <div className="spread">
-            <strong>{title(e.event_type)}</strong>
-            <small>{date(e.occurred_at_ms)}</small>
-          </div>
+      {!item.raw_log && (
+        <div className="log-tabs">
+          <button aria-pressed={!searching} onClick={() => setSearching(false)}>
+            Evidence
+          </button>
+          <button aria-pressed={searching} onClick={() => setSearching(true)}>
+            <Search />
+            Log search
+          </button>
+        </div>
+      )}
+      {searching ? (
+        <LogSearch item={item} api={api} date={date} title={title} />
+      ) : (
+        <>
+          {" "}
           <p>
-            {[
-              e.username,
-              e.source_ip,
-              e.process_id && "PID " + e.process_id,
-              e.parent_process_id && "Parent PID " + e.parent_process_id,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {rows
+              ? rows.length +
+                " source record" +
+                (rows.length === 1 ? "" : "s") +
+                " · Times in UTC"
+              : error || "Fetching evidence…"}
           </p>
-          <div className="file">
-            <FileText />
-            {e.source_file} · line {e.line_number}
-          </div>
-          <pre>{e.raw_log}</pre>
-        </article>
-      ))}
+          {rows?.map((e) => (
+            <article key={e.id}>
+              <div className="spread">
+                <strong>{title(e.event_type)}</strong>
+                <small>{date(e.occurred_at_ms)}</small>
+              </div>
+              <p>
+                {[
+                  e.username,
+                  e.source_ip,
+                  e.process_id && "PID " + e.process_id,
+                  e.parent_process_id && "Parent PID " + e.parent_process_id,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <div className="file">
+                <FileText />
+                {e.source_file} · line {e.line_number}
+              </div>
+              <pre>{e.raw_log}</pre>
+            </article>
+          ))}
+        </>
+      )}{" "}
     </>
   );
 }

@@ -12,6 +12,12 @@ try {
   const data=await response.json();
   assert.ok(response.ok(),data.error);
   console.log(data.steps.map(s=>s.name),data.stop,data.durationMs);
+  const assessment=page.getByLabel('AI assessment');
+  await assessment.waitFor({timeout:5000});
+  console.log(data.assessment.status,data.assessment.reason,data.assessment.verdict,data.assessment.evidence_event_ids);
+  assert.equal(data.assessment.status,'suggested');
+  assert.ok(data.assessment.evidence_event_ids.length);
+  assert.equal(await assessment.locator('li').count(),data.assessment.evidence_event_ids.length);
   assert.ok(data.steps.length && data.steps.length<=6);
   await page.locator('.tool-preview summary').first().click();
   assert.equal(await page.locator('.tool-preview summary').count(),data.steps.length);
@@ -23,12 +29,13 @@ try {
   assert.ok(data.steps.every(s=>Number.isFinite(s.durationMs)));
   // Simulate a timeout after one good result without changing the live model.
   await page.route('**/tool-loop',route=>route.fulfill({json:{
-    ...data,stop:'tool_timeout',failedTool:'past_cases',steps:data.steps.slice(0,1)
+    ...data,assessment:{status:'untriaged',reason:'incomplete',rejected:[]},stop:'tool_timeout',failedTool:'past_cases',steps:data.steps.slice(0,1)
   }}));
   await page.getByText('Run investigation').click();
   await page.getByText(/Tool exceeded three seconds/).waitFor({timeout:5000});
   assert.match(await page.locator('.tool-preview summary').innerText(),/ms/);
   assert.ok(await page.getByText('Stopped at past_cases').isVisible());
   assert.ok(await page.getByText('Run investigation').isEnabled());
+  assert.match(await assessment.innerText(),/Untriaged/);
   console.log('Timeout UI passed');
 }finally{await browser.close()}

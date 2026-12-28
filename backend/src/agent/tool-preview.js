@@ -55,13 +55,15 @@ export async function withLocalModel(alertId, path=databasePath, makeModel=local
   if (!Number.isSafeInteger(alertId) || alertId<1) throw new SearchError(400,'Invalid alert ID');
   if (busy) throw new SearchError(409,'Another local model request is running');
   const alert = readAlert(alertId,path);
-  const tools = selectTools(createInvestigation(alertId,path).tools,alert);
+  const investigation = createInvestigation(alertId,path);
+  const tools = selectTools(investigation.tools,alert);
   busy = true;
   const start = performance.now();
   const signal = AbortSignal.timeout(120000);
   try {
-    const bound = makeModel(signal).bindTools(Object.values(tools));
-    const result = await execute(bound,alert,tools,signal);
+    const local = makeModel(signal);
+    const bound = local.bindTools(Object.values(tools));
+    const result = await execute(bound,alert,tools,signal,local,investigation.validate);
     return {alertId,model,available:Object.keys(tools),...result,durationMs:Math.round(performance.now()-start)};
   } catch (error) {
     if (error instanceof SearchError) throw error;

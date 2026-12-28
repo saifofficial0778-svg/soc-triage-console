@@ -44,6 +44,7 @@ export function ToolPreview({ item, api }) {
         </p>
       )}
       {error && <p role="alert">{error}</p>}
+      <Assessment value={data?.assessment} />
       {data?.steps && (
         <article>
           <div className="eyebrow">Investigation timeline</div>
@@ -89,6 +90,35 @@ export function ToolPreview({ item, api }) {
           </details>
         </article>
       )}
+    </section>
+  );
+}
+function Assessment({ value }) {
+  if (!value) return null;
+  return (
+    <section aria-label="AI assessment" style={{background:"#f2f7f9",borderRadius:12,padding:18,marginBottom:20,overflowWrap:"anywhere"}}>
+      <div className="eyebrow">AI suggestion / Human review required</div>
+      {value.status === "suggested" ? (
+        <>
+          <h2>{{true_positive:"True positive",false_positive:"False positive",uncertain:"Uncertain"}[value.verdict]}</h2>
+          <strong>Model confidence {Math.round(value.confidence*100)}%</strong>
+          <p>{value.summary}</p>
+          <strong>Verified event references</strong>
+          <ul>{value.evidence.map(e=><li key={e.id}>#{e.id} / {e.file} / line {e.line}</li>)}</ul>
+        </>
+      ) : (
+        <>
+          <h2>Untriaged</h2>
+          <p>{{
+            incomplete:"Investigation incomplete. Review the timeline below.",
+            no_evidence:"No valid event references. Review the alert manually.",
+            invalid_output:"The model response did not match the verdict format.",
+            timeout:"The investigation timed out during assessment.",
+            model_error:"The local model could not generate a verdict."
+          }[value.reason]}</p>
+        </>
+      )}
+      {value.rejected.length>0 && <p role="alert">Excluded references: {value.rejected.length}. Check the summary against the remaining evidence.</p>}
     </section>
   );
 }

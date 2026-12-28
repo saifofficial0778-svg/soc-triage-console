@@ -1,4 +1,5 @@
 import './local-tracing.js';
+import { suggest } from './verdict.js';
 import { withDeadline, toolTimeoutMs } from './tools/run-worker.js';
 import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
 import { SystemMessage, HumanMessage, ToolMessage } from '@langchain/core/messages';
@@ -105,7 +106,12 @@ export async function investigate(bound, alert, tools, signal, timeoutMs=toolTim
 }
 
 export function runLoop(alertId,path,makeModel) {
-  return withLocalModel(alertId,path,makeModel,investigate,(tools,alert)=>{
+  async function review(bound,alert,tools,signal,local,validate) {
+    const run = await investigate(bound,alert,tools,signal);
+    const assessment = await suggest(run,alert,local,validate,signal);
+    return {...run,assessment};
+  }
+  return withLocalModel(alertId,path,makeModel,review,(tools,alert)=>{
     if (!alert.events.some(e=>e.type==='process_created')) delete tools.process_tree;
     if (!alert.events.some(e=>e.ip)) delete tools.ip_reputation;
     return tools;

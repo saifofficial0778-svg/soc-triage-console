@@ -18,6 +18,24 @@ test('loop returns feedback, rejects invalid calls and bounds repeated or excess
   const id=db.prepare("SELECT id FROM alerts WHERE rule_id='BF001'").get().id;
   const run=invoke=>runLoop(id,path,()=>({bindTools:()=>({invoke})}));
   const call=(name,args)=>new AIMessage({content:'',tool_calls:[{name,args,id:'abc'}]});
+  const eventId=db.prepare('SELECT event_id FROM alert_events WHERE alert_id=? ORDER BY event_id LIMIT 1').get(id).event_id;
+  const other=db.prepare('SELECT id FROM events WHERE id NOT IN (SELECT event_id FROM alert_events WHERE alert_id=?) LIMIT 1').get(id).id;
+  const assess=(ids,confidence=0.8)=>runLoop(id,path,()=>({
+    bindTools:()=>({invoke:messages=>messages.length===2
+      ? call('log_search',{scope:'related'}) : new AIMessage('DONE')}),
+    invoke:()=>({content:JSON.stringify({verdict:'uncertain',summary:'Check login activity.',
+      confidence,evidence_event_ids:ids})})
+  }));
+  const mixed=(await assess([eventId,eventId,other,99999999,'x'])).assessment;
+  assert.deepEqual(mixed.evidence_event_ids,[eventId]);
+  assert.equal(mixed.status,'suggested');
+  assert.ok(mixed.evidence[0].line);
+  assert.deepEqual(mixed.rejected.map(r=>r.reason),['duplicate','outside_run','not_found','invalid_format']);
+  const none=(await assess([other])).assessment;
+  assert.equal(none.status,'untriaged');
+  assert.equal(none.verdict,null);
+  assert.equal(none.confidence,null);
+  assert.equal((await assess([eventId],1.4)).assessment.reason,'invalid_output');
   let feedback;
   const data=await run(messages=>{
     if(messages.length===2) return call('log_search',{scope:'related'});
@@ -33,6 +51,7 @@ test('loop returns feedback, rejects invalid calls and bounds repeated or excess
   const blocked=await run(messages=>messages.length===2
     ? call('log_search',{}) : call('process_tree',{eventId:20000}));
   assert.equal(blocked.stop,'blocked');
+  assert.equal(blocked.assessment.reason,'incomplete');
   assert.equal(blocked.steps.length,1);
   const repeat=await run(()=>call('log_search',{}));
   assert.equal(repeat.steps.length,1);

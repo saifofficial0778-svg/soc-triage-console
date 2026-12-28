@@ -13,9 +13,9 @@ try {
   assert.ok(response.ok(),data.error);
   assert.ok(data.available.includes(data.name));
   assert.equal(data.alertId,data.result.alertId);
-  assert.equal(await page.locator('.tool-preview h2').innerText(),data.name);
-  await page.getByText('View tool result').click();
-  assert.deepEqual(JSON.parse(await page.locator('.tool-preview details pre').innerText()),data.result);
+  assert.equal(await page.locator('.tool-preview h2').innerText(),data.name.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()));
+  await page.getByText('View raw JSON').click();
+  assert.deepEqual(JSON.parse(await page.locator('.iv-json pre').last().innerText()),data.result);
   for(const width of [1366,360]){
     await page.setViewportSize({width,height:850});
     assert.ok(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));

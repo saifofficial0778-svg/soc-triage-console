@@ -1,0 +1,48 @@
+.tool-preview {overflow-wrap:anywhere; font-variant-numeric:tabular-nums}
+.tool-preview meter {display:block;width:100%;height:13px;accent-color:var(--teal)}
+.tool-preview select {min-width:0;max-width:100%;text-overflow:ellipsis}
+.tool-preview small {display:block;color:#53647a;font-size:12px;font-weight:450;line-height:1.55;margin-top:3px}
+.tool-preview summary {cursor:pointer;line-height:1.5}
+.iv-timeline {position:relative}
+.iv-timeline:before {content:"";position:absolute;left:29px;top:30px;bottom:30px;border-left:2px solid #bedbd6}
+.iv-step {position:relative;border:1px solid var(--border);border-radius:14px;background:white;margin:12px 0}
+.iv-step[open] {border-color:#91bab6;box-shadow:0 5px 18px #18364209}
+.tool-preview .iv-step>summary {display:flex;align-items:center;gap:12px;padding:14px;color:#192f46;font-size:15px}
+.iv-step>summary>span:nth-child(2) {flex:1;min-width:0}
+.iv-step>summary>small {white-space:nowrap}
+.iv-step[open]>summary>svg {transform:rotate(180deg)}
+.iv-icon {width:34px;height:34px;border-radius:10px;background:#e1f4ef;color:#096c62;display:grid;place-items:center;flex:none}
+.iv-body {padding:15px;border-top:1px solid var(--border);line-height:1.6}
+.iv-body p {font-size:13px}
+.tool-preview .iv-json {border-top:1px solid var(--border);padding-top:12px;margin-top:14px}
+.tool-preview .iv-json summary {font-size:12px;color:#475d75}
+.iv-refs {list-style:none;padding:0;margin:10px 0 0}
+.iv-refs li,.iv-case,.iv-event {border-top:1px solid #dce5eb;padding:10px 0}
+.iv-refs li:last-child {padding-bottom:0}
+.tool-preview .iv-refs summary,.tool-preview .iv-event summary {font-size:13px;color:#213b52}
+.iv-refs summary small {float:right;margin:0}
+.tool-preview .iv-event summary {display:grid;grid-template-columns:1.2fr 1fr auto;align-items:center;gap:6px}
+.iv-event summary:hover,.iv-refs summary:hover {color:var(--teal)}
+.iv-good,.iv-warn,.iv-tag {display:inline-block;padding:3px 8px;border-radius:7px;font-size:12px;font-weight:600}
+.iv-good {background:#dff5ed;color:#116454}
+.iv-warn {background:#fff0de;color:#914109}
+.iv-tag {background:#ebefff;color:#394d99}
+.iv-source {clear:both;margin-top:10px;color:#53647a;font-size:12px}
+.tool-preview pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.iv-tree details {margin:10px 0 0 10px;border-left:2px solid #9cc9c4;padding:10px 0 10px 18px;position:relative}
+.iv-tree details:before {content:"";position:absolute;left:-6px;top:16px;width:10px;height:10px;background:#19776e;border-radius:50%}
+.iv-tree details+details {margin-top:0}
+.iv-tree details:last-child {background:#f2f8f7;border-radius:0 10px 10px 0}
+@media(max-width:620px){
+  .iv-refs summary small {float:none}
+  .tool-preview .iv-step>summary {gap:6px;padding:10px;font-size:13px}
+  .iv-body {padding:10px}
+  .tool-preview .iv-event summary {grid-template-columns:1fr auto}
+  .iv-event summary span:first-child {grid-column:1/-1}
+  .iv-event summary span:first-child small {display:inline;margin-left:6px}
+  .iv-icon {width:26px;height:26px}
+}
+.iv-trace {padding-left:26px;line-height:1.6}
+.iv-trace>li {border-bottom:1px solid var(--border);padding:12px 0}
+.iv-trace>li>.iv-json {margin-top:5px;padding-top:0;border:none}
+.iv-trace>li::marker {color:var(--teal);font-weight:600}

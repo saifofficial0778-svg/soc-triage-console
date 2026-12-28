@@ -29,9 +29,10 @@ try {
   assert.ok(data.assessment.evidence_event_ids.length);
   assert.equal(await assessment.locator('li').count(),data.assessment.evidence_event_ids.length);
   assert.ok(data.steps.length && data.steps.length<=6);
-  await page.locator('.tool-preview summary').first().click();
-  assert.equal(await page.locator('.tool-preview summary').count(),data.steps.length);
-  assert.deepEqual(JSON.parse(await page.locator('.tool-preview details').first().locator('pre').last().innerText()),data.steps[0].result);
+  await page.locator('.iv-step > summary').first().click();
+  assert.equal(await page.locator('.iv-step > summary').count(),data.steps.length);
+  await page.locator('.iv-step .iv-json summary').first().click();
+  assert.deepEqual(JSON.parse(await page.locator('.iv-step .iv-json').first().locator('pre').last().innerText()),data.steps[0].result);
   for(const width of [1366,360]){
     await page.setViewportSize({width,height:850});
     assert.ok(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
@@ -43,8 +44,8 @@ try {
   }}));
   await page.getByText('Run investigation').click();
   await page.getByText(/Tool exceeded three seconds/).waitFor({timeout:5000});
-  assert.match(await page.locator('.tool-preview summary').innerText(),/ms/);
-  assert.ok(await page.getByText('Stopped at past_cases').isVisible());
+  assert.match(await page.locator('.iv-step > summary').innerText(),/ms/);
+  assert.ok(await page.getByText('Stopped at Past cases').isVisible());
   assert.ok(await page.getByText('Run investigation').isEnabled());
   assert.match(await assessment.innerText(),/Untriaged/);
   console.log('Timeout UI passed');

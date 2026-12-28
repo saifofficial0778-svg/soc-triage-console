@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { Cpu } from "lucide-react";
 
 export function ToolPreview({ item, api }) {
-  const [loading,setLoading]=useState(false);
+  const [loading,setLoading]=useState(true);
   const [busy, setBusy] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -12,33 +12,39 @@ export function ToolPreview({ item, api }) {
   const base="alerts/"+item.id+"/runs";
   useEffect(()=>{
     let active=true;
-    api(base).then(rows=>{if(active)setRuns(rows)})
-      .catch(e=>{if(active)setError(e.message)});
+    api(base).then(async rows=>{
+      if(!active) return;
+      setRuns(rows);
+      if(rows.length){
+        const latest=await api(base+"/"+rows[0].runId);
+        if(active) setData(latest);
+      }
+    })
+      .catch(e=>{if(active)setError(e.message)})
+      .finally(()=>{if(active)setLoading(false)});
     return ()=>{active=false};
   },[base]);
   async function openRun(id) {
     if (!id) {setData(null);return;}
     setLoading(true);
-    setBusy(true);
     setShowTrace(false);
     setError("");
     try {setData(await api(base+"/"+id))}
     catch(e){setError(e.message)}
-    finally{setBusy(false);setLoading(false)}
+    finally{setLoading(false)}
   }
-  async function run(loop) {
+  async function run() {
     setShowTrace(false);
     setBusy(true);
     setError("");
-    setData(null);
     try {
-      const result=await api("alerts/" + item.id + (loop ? "/tool-loop" : "/tool-preview"), {
+      const result=await api("alerts/" + item.id + "/tool-loop", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: "{}",
         });
       setData(result);
-      if (loop && result.runId) {
+      if (result.runId) {
         setRuns(await api(base));
         setData(await api(base+"/"+result.runId));
       }
@@ -51,40 +57,29 @@ export function ToolPreview({ item, api }) {
   return (
     <section className="tool-preview">
       <div className="spread" style={{flexWrap:"wrap",gap:10}}>
-        <strong>Qwen 2.5 7B · Local</strong>
-        <button className="primary" onClick={()=>run(false)} disabled={busy}>
-          <Cpu />
-          {busy && !loading ? "Running…" : "Run one step"}
-        </button>
-        <button className="primary" onClick={()=>run(true)} disabled={busy}>
-          Run investigation
+        <strong><Cpu size={16}/> Local investigation</strong>
+        <button className="primary" onClick={run} disabled={busy||loading}>
+          {busy?"Investigating...":runs.length?"Re-investigate":"Run investigation"}
         </button>
       </div>
-      <p>
-        Run one lookup or let Qwen review each result and choose the next tool. Up to six read-only calls. Full investigations are saved locally. Single lookups stay temporary.
-      </p>
-      <label>Investigation history
-        <select style={{width:"100%",margin:"8px 0 16px"}} disabled={busy}
+      {!loading && !runs.length && !busy && !error &&
+        <p>Review this alert with the local model. Results are saved for analyst review.</p>}
+      {runs.length>0 && <label>Investigation history
+        <select style={{width:"100%",margin:"8px 0 16px"}} disabled={busy||loading}
           value={data?.runId??""} onChange={e=>openRun(e.target.value)}>
-          <option value="">Select a saved run ({runs.length})</option>
+          {!data && <option value="">Select a saved run</option>}
           {runs.map(r=><option key={r.runId} value={r.runId}>
             #{r.runId} / {new Date(r.started).toLocaleString()} / {r.status}
           </option>)}
         </select>
-      </label>
-      {data?.trace && <div>
-        <p>Run #{data.runId} / {data.model} / {data.inputTokens??"N/A"} input tokens / {data.outputTokens??"N/A"} output tokens</p>
-        <button type="button" onClick={()=>setShowTrace(!showTrace)}>{showTrace?"Hide trace":"View saved trace"}</button>
-        {showTrace && <ol className="iv-trace">{data.trace.map(row=><li key={row.step_no}>
-          <TraceEntry row={row}/>
-        </li>)}</ol>}
-      </div>}
-      {busy && (
+      </label>}
+      {(busy||loading) && (
         <p role="status">
           {loading?"Opening saved investigation…":"Waiting for local inference. This can take up to two minutes."}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
+      {busy && data && <p>Showing the previous saved result while the new run completes.</p>}
       <Assessment value={data?.assessment} steps={data?.steps} />
       {data?.steps && (
         <article>
@@ -105,18 +100,13 @@ export function ToolPreview({ item, api }) {
           <div className="iv-timeline" key={data.runId??"new"}>{data.steps.map((step,i)=><ToolStep key={i} step={step}/>)}</div>
         </article>
       )}
-      {data && !data.steps && (
-        <article>
-          <div className="eyebrow">Selected tool</div>
-          <h2>{human(data.name)}</h2>
-          <p>
-            {(data.durationMs / 1000).toFixed(2)} s ·{" "}
-            {data.usage?.input_tokens ?? "—"} input tokens ·{" "}
-            {data.usage?.output_tokens ?? "—"} output tokens
-          </p>
-          <ToolStep step={data} single/>
-        </article>
-      )}
+      {data?.trace && <div className="audit-footer">
+        <p>Run #{data.runId} / {data.model} / {data.inputTokens??"N/A"} input tokens / {data.outputTokens??"N/A"} output tokens</p>
+        <button type="button" onClick={()=>setShowTrace(!showTrace)}>{showTrace?"Hide trace":"View saved trace"}</button>
+        {showTrace && <ol className="iv-trace">{data.trace.map(row=><li key={row.step_no}>
+          <TraceEntry row={row}/>
+        </li>)}</ol>}
+      </div>}
     </section>
   );
 }
@@ -124,7 +114,7 @@ function Assessment({ value,steps }) {
   if (!value) return null;
   return (
     <section aria-label="AI assessment" style={{background:"#f2f7f9",borderRadius:12,padding:18,marginBottom:20,overflowWrap:"anywhere"}}>
-      <div className="eyebrow">AI suggestion / Human review required</div>
+      <div className="eyebrow">AI suggestion / Analyst review required</div>
       {value.status === "suggested" ? (
         <>
           <h2>{{true_positive:"True positive",false_positive:"False positive",uncertain:"Uncertain"}[value.verdict]}</h2>

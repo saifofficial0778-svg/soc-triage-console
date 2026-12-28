@@ -27,8 +27,7 @@ try {
     console.log(width,'px: reputation matched LangChain result');
   }
   await page.locator('.record').filter({hasText:'ADM001'}).first().click();
-  await page.getByRole('button',{name:'IP reputation'}).click();
-  await page.getByText('No source IP in this alert').waitFor();
-  assert.equal(await page.locator('.rep select').count(),0);
+  await page.locator('dialog pre').first().waitFor();
+  assert.equal(await page.getByRole('button',{name:'IP reputation'}).count(),0);
   console.log('No-IP case passed');
 } finally {await browser.close()}

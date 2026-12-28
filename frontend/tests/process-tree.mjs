@@ -28,7 +28,7 @@ try {
     console.log(width,'px: ancestry, missing parent and raw evidence passed');
   }
   await page.locator('.record').filter({hasText:'BF001'}).first().click();
-  await page.getByRole('button',{name:'Process tree'}).click();
-  await page.getByText('No process creation event').waitFor();
+  await page.locator('dialog pre').first().waitFor();
+  assert.equal(await page.getByRole('button',{name:'Process tree'}).count(),0);
   console.log('Login-only evidence correctly excluded');
 } finally {await browser.close()}

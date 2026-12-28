@@ -5,9 +5,9 @@ try {
   const page=await browser.newPage();
   await page.goto('http://127.0.0.1:4173');
   await page.locator('.record').filter({hasText:'BF001'}).first().click();
-  await page.getByRole('button',{name:'AI preview'}).click();
+  await page.getByRole('button',{name:'AI Investigation'}).click();
   const pending=page.waitForResponse(r=>r.url().endsWith('/tool-loop'),{timeout:135000});
-  await page.getByText('Run investigation').click();
+  await page.getByRole('button',{name:/^(Run investigation|Re-investigate)$/}).click();
   const response=await pending;
   const data=await response.json();
   assert.ok(response.ok(),data.error);
@@ -16,7 +16,7 @@ try {
   await page.getByText('View saved trace').waitFor();
   await page.reload();
   await page.locator('.record').filter({hasText:'BF001'}).first().click();
-  await page.getByRole('button',{name:'AI preview'}).click();
+  await page.getByRole('button',{name:'AI Investigation'}).click();
   await page.getByLabel('Investigation history').selectOption(String(data.runId));
   await page.getByText('View saved trace').click();
   assert.ok(await page.locator('.tool-preview ol li').count()>=5);
@@ -42,11 +42,11 @@ try {
   await page.route('**/tool-loop',route=>route.fulfill({json:{
     ...data,runId:null,assessment:{status:'untriaged',reason:'incomplete',rejected:[]},stop:'tool_timeout',failedTool:'past_cases',steps:data.steps.slice(0,1)
   }}));
-  await page.getByText('Run investigation').click();
+  await page.getByRole('button',{name:/^(Run investigation|Re-investigate)$/}).click();
   await page.getByText(/Tool exceeded three seconds/).waitFor({timeout:5000});
   assert.match(await page.locator('.iv-step > summary').innerText(),/ms/);
   assert.ok(await page.getByText('Stopped at Past cases').isVisible());
-  assert.ok(await page.getByText('Run investigation').isEnabled());
+  assert.ok(await page.getByRole('button',{name:/^(Run investigation|Re-investigate)$/}).isEnabled());
   assert.match(await assessment.innerText(),/Untriaged/);
   console.log('Timeout UI passed');
 }finally{await browser.close()}

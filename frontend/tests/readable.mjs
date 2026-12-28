@@ -6,8 +6,9 @@ try {
   page.setDefaultTimeout(6000);
   await page.goto('http://127.0.0.1:4173');
   await page.locator('.record').filter({hasText:'BF001'}).first().click();
-  await page.getByRole('button',{name:'AI preview'}).click();
+  await page.getByRole('button',{name:'AI Investigation'}).click();
   const picker=page.getByLabel('Investigation history');
+  await page.getByText("View saved trace").waitFor();
   await picker.selectOption(process.argv[2]||'1');
   const steps=page.locator('.iv-step');
   await steps.first().waitFor();

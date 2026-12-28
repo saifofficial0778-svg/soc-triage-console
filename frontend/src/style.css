@@ -892,8 +892,14 @@ hr + button {
 .tool-preview .spread { flex-wrap: wrap; }
 .tool-preview pre { max-height: 38vh; overflow: auto; }
 .tool-preview summary { color: var(--teal); font-weight: 600; font-size: 14px; }
-.log-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
-.log-tabs button:last-child { grid-column: auto; }
-@media (max-width: 600px) {
-  .log-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.inside .log-tabs {display:flex;flex-wrap:wrap;gap:2px}
+.inside .log-tabs button {flex:1 1 auto;white-space:nowrap;font-size:13px;padding:10px 6px;justify-content:center}
+.sample-data summary {font-size:14px;font-weight:600}
+.sample-data button {margin-top:14px}
+.audit-footer {border-top:1px solid var(--border);margin-top:18px;font-size:13px;color:var(--sub)}
+.tool-preview>.spread>strong {display:flex;align-items:center;gap:8px}
+.tool-preview>.spread {margin:18px 0}
+@media(max-width:600px){
+ .inside .log-tabs button {flex:1 1 42%}
+ .tool-preview>.spread button {width:100%;justify-content:center}
 }

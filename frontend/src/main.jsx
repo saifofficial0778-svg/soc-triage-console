@@ -1,5 +1,4 @@
 import { ToolPreview } from "./ToolPreview";
-import { EvidenceCheck } from "./EvidenceCheck";
 import { PastCases } from "./PastCases";
 import { ProcessTree } from "./ProcessTree";
 import { Reputation } from "./Reputation";
@@ -72,6 +71,7 @@ function Modal({ close, children, label, wide }) {
 }
 
 function Evidence({ item }) {
+  const [opened,setOpened]=useState(false);
   const [tab, setTab] = useState("evidence");
   const [rows, setRows] = useState(item.raw_log ? [item] : null),
     [error, setError] = useState("");
@@ -88,48 +88,25 @@ function Evidence({ item }) {
       </div>
       <h2>{item.title || title(item.event_type)}</h2>
       {!item.raw_log && (
-        <div className="log-tabs">
-          <button
-            aria-pressed={tab === "evidence"}
-            onClick={() => setTab("evidence")}
-          >
-            Evidence
-          </button>
-          <button aria-pressed={tab === "logs"} onClick={() => setTab("logs")}>
-            <Search />
-            Log search
-          </button>
-          <button aria-pressed={tab === "ip"} onClick={() => setTab("ip")}>
-            IP reputation
-          </button>{" "}
-          <button aria-pressed={tab === "tree"} onClick={() => setTab("tree")}>
-            Process tree
-          </button>{" "}
-          <button
-            aria-pressed={tab === "history"}
-            onClick={() => setTab("history")}
-          >
-            Past cases
-          </button>{" "}
-          <button
-            aria-pressed={tab === "check"}
-            onClick={() => setTab("check")}
-          >
-            Check IDs
-          </button>{" "}
-          <button
-            aria-pressed={tab === "model"}
-            onClick={() => setTab("model")}
-          >
-            AI preview
-          </button>{" "}
+        <div className="log-tabs" role="group" aria-label="Alert views">
+          {[
+            ["evidence","Evidence"],
+            ["model","AI Investigation"],
+            ["logs","Log search"],
+            ...(rows?.some(e=>e.source_ip) ? [["ip","IP reputation"]] : []),
+            ...(rows?.some(e=>e.platform==="windows" && e.event_type==="process_created" && e.process_id!=null)
+              ? [["tree","Process tree"]] : []),
+            ["history","Past cases"]
+          ].map(([key,label])=>
+            <button key={key} aria-pressed={tab===key} onClick={()=>{
+              if(key==="model") setOpened(true);
+              setTab(key);
+            }}>{label}</button>
+          )}
         </div>
       )}
-      {tab === "model" ? (
-        <ToolPreview item={item} api={api} />
-      ) : tab === "check" ? (
-        <EvidenceCheck item={item} rows={rows} error={error} api={api} />
-      ) : tab === "history" ? (
+      {opened && <div hidden={tab!=="model"}><ToolPreview key={item.id} item={item} api={api}/></div>}
+      {tab === "model" ? null : tab === "history" ? (
         <PastCases item={item} api={api} date={date} title={title} />
       ) : tab === "tree" ? (
         <ProcessTree
@@ -273,6 +250,7 @@ function Import({ done }) {
         </button>
       </form>
       <hr />
+      <details className="sample-data"><summary>Sample data for demonstrations</summary>
       <button disabled={busy} onClick={() => send(null)}>
         <Database />
         Load sample data
@@ -281,6 +259,7 @@ function Import({ done }) {
         20,000 synthetic events with three planted incidents. Repeat imports
         skip duplicates.
       </p>
+      </details>
       {error && <p role="alert">{error}</p>}
     </>
   );

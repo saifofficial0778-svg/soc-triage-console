@@ -37,6 +37,16 @@ export async function investigate(bound, alert, tools, signal, timeoutMs=toolTim
   let completed = [];
   let activeTool = null;
   async function modelNode({messages,steps}) {
+    // Once every available tool ran and all supplied events were retrieved,
+    // move to the separate structured verdict call without asking for another lookup.
+    if (alert.events?.length && Object.keys(tools).every(name=>steps.some(s=>s.name===name))) {
+      const retrieved=new Set();
+      for (const {name,result} of steps) {
+        if (name==='log_search') for(const e of result.events) retrieved.add(e.id);
+        if (name==='process_tree') for(const n of result.nodes) retrieved.add(n.eventId);
+      }
+      if (alert.events.every(e=>retrieved.has(e.eventId))) return {stop:'finished'};
+    }
     let reply;
     try {
       reply = await bound.invoke(messages,{signal});

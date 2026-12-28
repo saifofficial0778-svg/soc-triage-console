@@ -2,15 +2,18 @@ import {ToolStep, TraceEntry, References, human} from "./ToolResults";
 import React, { useEffect, useState } from "react";
 import { Cpu } from "lucide-react";
 
-export function ToolPreview({ item, api }) {
+export function ToolPreview({ item, api, onSaved }) {
   const [loading,setLoading]=useState(true);
   const [busy, setBusy] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [runs,setRuns]=useState([]);
   const [showTrace,setShowTrace]=useState(false);
+  const pending=["queued","running"].includes(item.investigation);
   const base="alerts/"+item.id+"/runs";
   useEffect(()=>{
+    if(pending) return;
+    setLoading(true);
     let active=true;
     api(base).then(async rows=>{
       if(!active) return;
@@ -23,7 +26,7 @@ export function ToolPreview({ item, api }) {
       .catch(e=>{if(active)setError(e.message)})
       .finally(()=>{if(active)setLoading(false)});
     return ()=>{active=false};
-  },[base]);
+  },[base,pending]);
   async function openRun(id) {
     if (!id) {setData(null);return;}
     setLoading(true);
@@ -45,6 +48,7 @@ export function ToolPreview({ item, api }) {
         });
       setData(result);
       if (result.runId) {
+        onSaved?.();
         setRuns(await api(base));
         setData(await api(base+"/"+result.runId));
       }
@@ -54,6 +58,10 @@ export function ToolPreview({ item, api }) {
       setBusy(false);
     }
   }
+  if(pending) return <section className="auto-status" role="status">
+    <strong>{item.investigation==="queued"?"Queued for investigation":"Investigating automatically"}</strong>
+    <p>{item.investigation==="queued"?"The local model processes one alert at a time.":"You can close this window. The result will be saved here."}</p>
+  </section>;
   return (
     <section className="tool-preview">
       <div className="spread" style={{flexWrap:"wrap",gap:10}}>

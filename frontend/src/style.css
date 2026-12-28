@@ -903,3 +903,8 @@ hr + button {
  .inside .log-tabs button {flex:1 1 42%}
  .tool-preview>.spread button {width:100%;justify-content:center}
 }
+.ai-state {display:inline-block;margin-left:6px;font-size:11px;font-weight:600;color:#14665b}
+.ai-state[data-state="queued"],.ai-state[data-state="running"] {color:#4455a0}
+.ai-state[data-state="untriaged"] {color:#964810}
+.auto-status {padding:18px;background:#eff7f6;border-radius:12px}
+.auto-status p {margin-bottom:0}

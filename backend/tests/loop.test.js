@@ -53,6 +53,15 @@ test('loop returns feedback, rejects invalid calls and bounds repeated or excess
   assert.equal(blocked.stop,'blocked');
   assert.equal(blocked.assessment.reason,'incomplete');
   assert.equal(blocked.steps.length,1);
+  let turns=0;
+  const exhausted=await run(messages=>{
+    turns++;
+    if(turns===1) return call('ip_reputation',{ip:JSON.parse(messages[1].content).events[0].ip});
+    if(turns===2) return call('log_search',{});
+    return call('past_cases',{limit:1});
+  });
+  assert.equal(turns,3);
+  assert.equal(exhausted.stop,'finished');
   const repeat=await run(()=>call('log_search',{}));
   assert.equal(repeat.steps.length,1);
   assert.equal(repeat.stop,'repeat');

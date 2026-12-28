@@ -28,9 +28,15 @@ export function dashboard(db) {
 
   router.get('/alerts', (req, res) => {
     const alerts = db.prepare(`
-      SELECT a.*, count(e.id) AS evidence, min(e.host) AS host, min(e.platform) AS platform,
+      SELECT a.*,
+        CASE WHEN q.alert_id IS NOT NULL THEN
+          CASE WHEN q.owner IS NULL THEN 'queued' ELSE 'running' END
+        ELSE (SELECT CASE WHEN r.status='completed' THEN 'ready' ELSE 'untriaged' END
+          FROM cases c JOIN agent_runs r ON c.id=r.case_id WHERE c.alert_id=a.id
+          ORDER BY r.id DESC LIMIT 1) END AS investigation,
+        count(e.id) AS evidence, min(e.host) AS host, min(e.platform) AS platform,
         min(e.username) AS username, min(e.source_ip) AS ip, max(e.occurred_at_ms) AS occurred
-      FROM alerts a LEFT JOIN alert_events ae ON ae.alert_id=a.id
+      FROM alerts a LEFT JOIN investigation_queue q ON q.alert_id=a.id LEFT JOIN alert_events ae ON ae.alert_id=a.id
       LEFT JOIN events e ON e.id=ae.event_id GROUP BY a.id ORDER BY a.id DESC`).all();
     res.json(alerts);
   });
@@ -123,6 +129,8 @@ export function dashboard(db) {
     if (!req.is('application/json')) return res.status(415).json({ error:'Expected JSON' });
     const id = /^\d+$/.test(req.params.id) ? Number(req.params.id) : NaN;
     try {
+      if (Number.isSafeInteger(id) && db.prepare('SELECT 1 FROM investigation_queue WHERE alert_id=?').get(id))
+        return res.status(409).json({error:'Automatic investigation already scheduled for this alert.'});
       res.json(req.path.endsWith('/tool-loop') ?
         await saveInvestigation(db,id) : await runToolPreview(id,db.location()));
     } catch (error) {

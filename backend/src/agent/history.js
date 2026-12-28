@@ -23,7 +23,7 @@ function recorder() {
 }
 
 // Never hold a SQLite write lock during inference.
-export async function saveInvestigation(db,alertId,makeModel) {
+export async function saveInvestigation(db,alertId,makeModel,owner) {
   const trace=recorder();
   const start=Date.now();
   let result;
@@ -45,6 +45,11 @@ export async function saveInvestigation(db,alertId,makeModel) {
   const total=key=>trace.rows.reduce((sum,row)=>row[key]==null?sum:(sum??0)+row[key],null);
   db.exec('BEGIN IMMEDIATE');
   try {
+    // A completed run and queue acknowledgement must commit together.
+    if (owner) {
+      const claimed=db.prepare('DELETE FROM investigation_queue WHERE alert_id=? AND owner=?').run(alertId,owner);
+      if (!claimed.changes) throw Error('Investigation lease lost');
+    }
     const created=db.prepare(`INSERT INTO cases(alert_id,created_at_ms) VALUES (?,?)
       ON CONFLICT(alert_id) DO NOTHING`).run(alertId,start);
     const caseId=db.prepare('SELECT id FROM cases WHERE alert_id=?').get(alertId).id;

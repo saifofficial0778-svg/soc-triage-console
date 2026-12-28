@@ -70,7 +70,7 @@ function Modal({ close, children, label, wide }) {
   );
 }
 
-function Evidence({ item }) {
+function Evidence({ item, onSaved }) {
   const [opened,setOpened]=useState(false);
   const [tab, setTab] = useState("evidence");
   const [rows, setRows] = useState(item.raw_log ? [item] : null),
@@ -105,7 +105,7 @@ function Evidence({ item }) {
           )}
         </div>
       )}
-      {opened && <div hidden={tab!=="model"}><ToolPreview key={item.id} item={item} api={api}/></div>}
+      {opened && <div hidden={tab!=="model"}><ToolPreview key={item.id} item={item} api={api} onSaved={onSaved}/></div>}
       {tab === "model" ? null : tab === "history" ? (
         <PastCases item={item} api={api} date={date} title={title} />
       ) : tab === "tree" ? (
@@ -374,6 +374,9 @@ function Queue({ logs, alerts, open, version }) {
                 <small>
                   {logs ? "#" + a.id : a.rule_id} <b>·</b>{" "}
                   {title(a.platform || "unknown")}
+                  {!logs && a.investigation && <span className="ai-state" data-state={a.investigation}>
+                    {{queued:"Queued",running:"Investigating",ready:"Ready for review",untriaged:"Untriaged"}[a.investigation]}
+                  </span>}
                 </small>
               </span>
             </span>
@@ -460,6 +463,20 @@ function App() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
+  const pending=data?.alerts.some(a=>["queued","running"].includes(a.investigation));
+  useEffect(()=>{
+    if(!pending) return;
+    let active=true,timer;
+    async function poll(){
+      try {
+        const alerts=await api("alerts");
+        if(active) setData(prev=>({...prev,alerts}));
+      } catch { /* Keep the last known queue until the API reconnects. */ }
+      finally { if(active) timer=setTimeout(poll,2500); }
+    }
+    timer=setTimeout(poll,2000);
+    return ()=>{active=false;clearTimeout(timer)};
+  },[pending,data?.time]);
   const stats = data?.stats;
   const cards = [
     [Database, "Events ingested", stats?.events],
@@ -588,7 +605,7 @@ function App() {
               }}
             />
           ) : (
-            <Evidence item={modal} />
+            <Evidence item={modal.raw_log?modal:data?.alerts.find(a=>a.id===modal.id)??modal} onSaved={refresh} />
           )}
         </Modal>
       )}

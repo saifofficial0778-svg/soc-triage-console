@@ -1,22 +1,44 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Cpu } from "lucide-react";
 
 export function ToolPreview({ item, api }) {
   const [busy, setBusy] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [runs,setRuns]=useState([]);
+  const [showTrace,setShowTrace]=useState(false);
+  const base="alerts/"+item.id+"/runs";
+  useEffect(()=>{
+    let active=true;
+    api(base).then(rows=>{if(active)setRuns(rows)})
+      .catch(e=>{if(active)setError(e.message)});
+    return ()=>{active=false};
+  },[base]);
+  async function openRun(id) {
+    if (!id) {setData(null);return;}
+    setBusy(true);
+    setShowTrace(false);
+    setError("");
+    try {setData(await api(base+"/"+id))}
+    catch(e){setError(e.message)}
+    finally{setBusy(false)}
+  }
   async function run(loop) {
+    setShowTrace(false);
     setBusy(true);
     setError("");
     setData(null);
     try {
-      setData(
-        await api("alerts/" + item.id + (loop ? "/tool-loop" : "/tool-preview"), {
+      const result=await api("alerts/" + item.id + (loop ? "/tool-loop" : "/tool-preview"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: "{}",
-        }),
-      );
+        });
+      setData(result);
+      if (loop && result.runId) {
+        setRuns(await api(base));
+        setData(await api(base+"/"+result.runId));
+      }
     } catch (e) {
       setError(e.message);
     } finally {
@@ -36,8 +58,25 @@ export function ToolPreview({ item, api }) {
         </button>
       </div>
       <p>
-        Run one lookup or let Qwen review each result and choose the next tool. Up to six read-only calls. No verdict or case is saved.
+        Run one lookup or let Qwen review each result and choose the next tool. Up to six read-only calls. Full investigations are saved locally. Single lookups stay temporary.
       </p>
+      <label>Investigation history
+        <select style={{width:"100%",margin:"8px 0 16px"}} disabled={busy}
+          value={data?.runId??""} onChange={e=>openRun(e.target.value)}>
+          <option value="">Select a saved run ({runs.length})</option>
+          {runs.map(r=><option key={r.runId} value={r.runId}>
+            #{r.runId} / {new Date(r.started).toLocaleString()} / {r.status}
+          </option>)}
+        </select>
+      </label>
+      {data?.trace && <div>
+        <p>Run #{data.runId} / {data.model} / {data.inputTokens??"N/A"} input tokens / {data.outputTokens??"N/A"} output tokens</p>
+        <button type="button" onClick={()=>setShowTrace(!showTrace)}>{showTrace?"Hide trace":"View saved trace"}</button>
+        {showTrace && <ol>{data.trace.map(row=><li key={row.step_no}>
+          <strong>{row.kind.replaceAll("_"," ")} {row.tool_name}</strong> {row.duration_ms!=null && row.duration_ms+" ms"}
+          <pre>{JSON.stringify(row.content,null,2)}</pre>
+        </li>)}</ol>}
+      </div>}
       {busy && (
         <p role="status">
           Waiting for local inference. This can take up to two minutes.

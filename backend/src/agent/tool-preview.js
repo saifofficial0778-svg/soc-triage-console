@@ -6,7 +6,7 @@ import { SearchError } from './tools/run-worker.js';
 import { databasePath } from '../db.js';
 
 const baseUrl = 'http://127.0.0.1:11434';
-const model = 'qwen2.5:7b';
+export const model = 'qwen2.5:7b';
 
 function localModel(signal) {
   return new ChatOllama({

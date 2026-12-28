@@ -32,7 +32,7 @@ function observation(result) {
   return JSON.stringify({truncated:true,excerpt:text.slice(0,740)});
 }
 
-export async function investigate(bound, alert, tools, signal, timeoutMs=toolTimeoutMs) {
+export async function investigate(bound, alert, tools, signal, timeoutMs=toolTimeoutMs,trace) {
   // LangGraph can abort before returning state. Keep a per-run snapshot for the UI.
   let completed = [];
   let activeTool = null;
@@ -63,6 +63,7 @@ export async function investigate(bound, alert, tools, signal, timeoutMs=toolTim
   async function toolNode({messages,steps,pending}) {
     signal.throwIfAborted();
     const {name,args,id} = pending;
+    trace?.add('tool_call',{args,id},name);
     activeTool = name;
     const started = performance.now();
     const deadline = AbortSignal.any([signal,AbortSignal.timeout(timeoutMs)]);
@@ -80,6 +81,7 @@ export async function investigate(bound, alert, tools, signal, timeoutMs=toolTim
     const feedback = new ToolMessage({tool_call_id:id,name,content:observation(result)});
     const durationMs = Math.round(performance.now()-started);
     const next = [...steps,{name,args,result,durationMs}];
+    trace?.add('tool_result',next.at(-1),name,durationMs);
     completed = next;
     activeTool = null;
     return {messages:[...messages,feedback],steps:next,pending:null,
@@ -105,10 +107,10 @@ export async function investigate(bound, alert, tools, signal, timeoutMs=toolTim
   }
 }
 
-export function runLoop(alertId,path,makeModel) {
+export function runLoop(alertId,path,makeModel,trace) {
   async function review(bound,alert,tools,signal,local,validate) {
-    const run = await investigate(bound,alert,tools,signal);
-    const assessment = await suggest(run,alert,local,validate,signal);
+    const run = await investigate(trace?trace.wrap(bound):bound,alert,tools,signal,toolTimeoutMs,trace);
+    const assessment = await suggest(run,alert,trace?trace.wrap(local):local,validate,signal);
     return {...run,assessment};
   }
   return withLocalModel(alertId,path,makeModel,review,(tools,alert)=>{

@@ -1,4 +1,4 @@
-import { runLoop } from './agent/loop.js';
+import { saveInvestigation,history,readRun } from './agent/history.js';
 import { runToolPreview } from './agent/tool-preview.js';
 import { createInvestigation } from './agent/investigation.js';
 import { lookupPastCases } from './agent/tools/past-cases.js';
@@ -110,12 +110,21 @@ export function dashboard(db) {
       res.status(error.status).json({error:error.message});
     }
   });
+  router.get(['/alerts/:id/runs','/alerts/:id/runs/:run'],(req,res)=>{
+    const id=Number(req.params.id);
+    const run=Number(req.params.run);
+    if (![id,...(req.params.run?[run]:[])].every(n=>Number.isSafeInteger(n)&&n>0))
+      return res.status(400).json({error:'Invalid history ID'});
+    const data=req.params.run?readRun(db,id,run):history(db,id);
+    if (!data) return res.status(404).json({error:'Run not found'});
+    res.set('Cache-Control','no-store').json(data);
+  });
   router.post(['/alerts/:id/tool-preview','/alerts/:id/tool-loop'], async (req,res) => {
     if (!req.is('application/json')) return res.status(415).json({ error:'Expected JSON' });
     const id = /^\d+$/.test(req.params.id) ? Number(req.params.id) : NaN;
     try {
-      const run = req.path.endsWith('/tool-loop') ? runLoop : runToolPreview;
-      res.json(await run(id,db.location()));
+      res.json(req.path.endsWith('/tool-loop') ?
+        await saveInvestigation(db,id) : await runToolPreview(id,db.location()));
     } catch (error) {
       if (!(error instanceof SearchError)) throw error;
       res.status(error.status).json({error:error.message});

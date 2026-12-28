@@ -1,3 +1,6 @@
+import { createApp } from '../src/app.js';
+import { once } from 'node:events';
+import { createIpReputationTool } from '../src/agent/tools/ip-reputation-tool.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -31,6 +34,25 @@ test('alert-scoped IP reputation', async t => {
     assert.throws(()=>lookup('bad'),{status:400});
     assert.throws(()=>lookup('192.0.2.21'),{status:403});
     assert.throws(()=>lookupIpReputation(id('ADM001'),ip,path),{status:403});
+  });
+
+  await t.test('LangChain binds the alert and rejects extra fields and unrelated IPs', async () => {
+    const tool = createIpReputationTool(bf,path);
+    assert.deepEqual(JSON.parse(await tool.invoke({ip})),lookup(ip));
+    await assert.rejects(tool.invoke({ip,alertId:2}),/schema/i);
+    await assert.rejects(tool.invoke({ip:'bad'}),/schema/i);
+    await assert.rejects(tool.invoke({ip:'192.0.2.21'}),{status:403});
+  });
+
+  await t.test('HTTP route enforces the same scope and validation', async () => {
+    const server = createApp(db).listen(0,'127.0.0.1');
+    await once(server,'listening');
+    try {
+      const get = value => fetch('http://127.0.0.1:'+server.address().port+'/api/alerts/'+bf+'/reputation?ip='+value);
+      assert.deepEqual(await (await get(ip)).json(),lookup(ip));
+      assert.equal((await get('bad')).status,400);
+      assert.equal((await get('192.0.2.21')).status,403);
+    } finally { await new Promise(resolve=>server.close(resolve)); }
   });
 
   await t.test('matching unlisted IP is unknown and lookup writes nothing', () => {

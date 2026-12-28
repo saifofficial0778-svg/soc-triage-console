@@ -1,3 +1,4 @@
+import { lookupIpReputation } from './agent/tools/ip-reputation.js';
 import { searchLogs, SearchError } from './agent/tools/log-search.js';
 import { Router } from 'express';
 
@@ -56,6 +57,15 @@ export function dashboard(db) {
         minutesAfter: number(req.query.minutesAfter),
         scope: req.query.scope
       }, db.location()));
+    } catch (error) {
+      if (!(error instanceof SearchError)) throw error;
+      res.status(error.status).json({ error: error.message });
+    }
+  });
+  router.get('/alerts/:id/reputation', (req, res) => {
+    const id = /^\d+$/.test(req.params.id) ? Number(req.params.id) : NaN;
+    try {
+      res.json(lookupIpReputation(id, req.query.ip, db.location()));
     } catch (error) {
       if (!(error instanceof SearchError)) throw error;
       res.status(error.status).json({ error: error.message });

@@ -4,11 +4,15 @@ import { saveInvestigation } from './history.js';
 // A lease spans the 120s model deadline plus time for final validation and storage.
 // One atomic claim also serializes the API and console if both use the same DB.
 export async function processNext(db,makeModel,now=Date.now()) {
+  // A human may have decided a case while the previous worker was interrupted.
+  db.prepare(`DELETE FROM investigation_queue WHERE lease_until<=? AND EXISTS
+    (SELECT 1 FROM cases WHERE cases.alert_id=investigation_queue.alert_id AND human_verdict IS NOT NULL)`).run(now);
   const owner=randomUUID();
   const job=db.prepare(`UPDATE investigation_queue SET owner=?,lease_until=?
-    WHERE alert_id=(SELECT min(alert_id) FROM investigation_queue WHERE lease_until<=?)
+    WHERE alert_id=(SELECT min(alert_id) FROM investigation_queue WHERE lease_until<=? AND next_retry_at<=?
+      AND NOT EXISTS (SELECT 1 FROM cases WHERE cases.alert_id=investigation_queue.alert_id AND human_verdict IS NOT NULL))
     AND NOT EXISTS (SELECT 1 FROM investigation_queue WHERE owner IS NOT NULL AND lease_until>?)
-    RETURNING alert_id`).get(owner,now+150000,now,now);
+    RETURNING alert_id`).get(owner,now+150000,now,now,now);
   if (!job) return false;
   try {
     await saveInvestigation(db,job.alert_id,makeModel,owner);

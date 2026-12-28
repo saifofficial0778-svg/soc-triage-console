@@ -32,16 +32,26 @@ try {
   await page.getByRole('button',{name:'AI Investigation'}).click();
   await page.getByText('Queued for investigation').waitFor();
   assert.equal((await page.request.post(base+'/api/alerts/1/tool-loop',{data:{}})).status(),409);
+  if(process.argv.includes('--retry')){
+    const {processNext}=await import('../../backend/src/agent/queue.js');
+    await processNext(db,()=>{throw Error('offline')});
+    await page.getByText(/Retry scheduled .*1 of 3/).waitFor({timeout:8000});
+    await page.getByText(/Next attempt from/).waitFor();
+    await page.getByText('View saved trace').waitFor();
+    assert.equal(await page.getByText('Re-investigate',{exact:true}).count(),0);
+    console.log('First failure saved, retry visible');
+  }
   stop=startQueue(db);
-  await page.getByText('Investigating automatically').waitFor({timeout:10000});
+  await page.getByText('Investigating automatically').waitFor({timeout:45000});
   await page.getByText('View saved trace').waitFor({timeout:135000});
   assert.equal((await upload()).status(),200);
   assert.equal(db.prepare('SELECT count(*) n FROM investigation_queue').get().n,0);
-  const runs=db.prepare('SELECT status,error_message,duration_ms FROM agent_runs').all();
+  const runs=db.prepare('SELECT status,error_message,duration_ms FROM agent_runs ORDER BY id').all();
   console.log(runs);
   console.log(db.prepare("SELECT kind,tool_name,substr(content,1,300) AS summary FROM agent_trace_steps WHERE kind IN ('model_response','error','verdict')").all());
-  assert.equal(runs.length,1);
-  assert.equal(runs[0].status,'completed');
+  assert.equal(runs.length,process.argv.includes('--retry')?2:1);
+  assert.equal(db.prepare('SELECT count(*) n FROM cases').get().n,1);
+  assert.equal(runs.at(-1).status,'completed');
   await page.getByText('Re-investigate',{exact:true}).waitFor();
 } finally {
   await browser?.close();

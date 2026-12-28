@@ -1,6 +1,8 @@
 import { runLoop } from './loop.js';
 import { model } from './tool-preview.js';
 
+const retryDelays=[30000,60000,120000];
+
 function recorder() {
   const rows=[];
   function add(kind,data,name=null,duration=null,usage={}) {
@@ -47,8 +49,15 @@ export async function saveInvestigation(db,alertId,makeModel,owner) {
   try {
     // A completed run and queue acknowledgement must commit together.
     if (owner) {
-      const claimed=db.prepare('DELETE FROM investigation_queue WHERE alert_id=? AND owner=?').run(alertId,owner);
-      if (!claimed.changes) throw Error('Investigation lease lost');
+      const claimed=db.prepare('DELETE FROM investigation_queue WHERE alert_id=? AND owner=? RETURNING retry_count').get(alertId,owner);
+      if (!claimed) throw Error('Investigation lease lost');
+      const delay=retryDelays[claimed.retry_count];
+      if(delay && (reason==='model_error' || (reason==='timeout' && !failedTool))) {
+        db.prepare(`INSERT INTO investigation_queue(alert_id,retry_count,next_retry_at)
+          SELECT ?,?,? WHERE NOT EXISTS
+          (SELECT 1 FROM cases WHERE alert_id=? AND human_verdict IS NOT NULL)`)
+          .run(alertId,claimed.retry_count+1,Date.now()+delay,alertId);
+      }
     }
     const created=db.prepare(`INSERT INTO cases(alert_id,created_at_ms) VALUES (?,?)
       ON CONFLICT(alert_id) DO NOTHING`).run(alertId,start);

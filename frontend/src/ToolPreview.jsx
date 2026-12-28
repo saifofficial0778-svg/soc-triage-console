@@ -9,6 +9,7 @@ export function ToolPreview({ item, api, onSaved }) {
   const [error, setError] = useState("");
   const [runs,setRuns]=useState([]);
   const [showTrace,setShowTrace]=useState(false);
+  const retry=item.investigation==="retry";
   const pending=["queued","running"].includes(item.investigation);
   const base="alerts/"+item.id+"/runs";
   useEffect(()=>{
@@ -26,7 +27,7 @@ export function ToolPreview({ item, api, onSaved }) {
       .catch(e=>{if(active)setError(e.message)})
       .finally(()=>{if(active)setLoading(false)});
     return ()=>{active=false};
-  },[base,pending]);
+  },[base,pending,item.retryCount]);
   async function openRun(id) {
     if (!id) {setData(null);return;}
     setLoading(true);
@@ -66,10 +67,12 @@ export function ToolPreview({ item, api, onSaved }) {
     <section className="tool-preview">
       <div className="spread" style={{flexWrap:"wrap",gap:10}}>
         <strong><Cpu size={16}/> Local investigation</strong>
+        {retry ? <strong role="status">Retry scheduled · {item.retryCount} of 3</strong> :
         <button className="primary" onClick={run} disabled={busy||loading}>
           {busy?"Investigating...":runs.length?"Re-investigate":"Run investigation"}
-        </button>
+        </button>}
       </div>
+      {retry && <p>Next attempt from {new Date(item.nextRetryAt).toUTCString()}. The worker will retry automatically when available.</p>}
       {!loading && !runs.length && !busy && !error &&
         <p>Review this alert with the local model. Results are saved for analyst review.</p>}
       {runs.length>0 && <label>Investigation history

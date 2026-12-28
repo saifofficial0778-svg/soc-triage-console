@@ -375,7 +375,7 @@ function Queue({ logs, alerts, open, version }) {
                   {logs ? "#" + a.id : a.rule_id} <b>·</b>{" "}
                   {title(a.platform || "unknown")}
                   {!logs && a.investigation && <span className="ai-state" data-state={a.investigation}>
-                    {{queued:"Queued",running:"Investigating",ready:"Ready for review",untriaged:"Untriaged"}[a.investigation]}
+                    {{queued:"Queued",retry:"Retry scheduled",running:"Investigating",ready:"Ready for review",untriaged:"Untriaged"}[a.investigation]}
                   </span>}
                 </small>
               </span>
@@ -463,7 +463,7 @@ function App() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  const pending=data?.alerts.some(a=>["queued","running"].includes(a.investigation));
+  const pending=data?.alerts.some(a=>["queued","running","retry"].includes(a.investigation));
   useEffect(()=>{
     if(!pending) return;
     let active=true,timer;

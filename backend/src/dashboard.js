@@ -30,10 +30,11 @@ export function dashboard(db) {
     const alerts = db.prepare(`
       SELECT a.*,
         CASE WHEN q.alert_id IS NOT NULL THEN
-          CASE WHEN q.owner IS NULL THEN 'queued' ELSE 'running' END
+          CASE WHEN q.owner IS NULL AND q.retry_count>0 THEN 'retry'
+          WHEN q.owner IS NULL THEN 'queued' ELSE 'running' END
         ELSE (SELECT CASE WHEN r.status='completed' THEN 'ready' ELSE 'untriaged' END
           FROM cases c JOIN agent_runs r ON c.id=r.case_id WHERE c.alert_id=a.id
-          ORDER BY r.id DESC LIMIT 1) END AS investigation,
+          ORDER BY r.id DESC LIMIT 1) END AS investigation,q.retry_count AS retryCount,q.next_retry_at AS nextRetryAt,
         count(e.id) AS evidence, min(e.host) AS host, min(e.platform) AS platform,
         min(e.username) AS username, min(e.source_ip) AS ip, max(e.occurred_at_ms) AS occurred
       FROM alerts a LEFT JOIN investigation_queue q ON q.alert_id=a.id LEFT JOIN alert_events ae ON ae.alert_id=a.id

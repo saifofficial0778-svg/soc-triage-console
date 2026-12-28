@@ -1,3 +1,4 @@
+import { runLoop } from './agent/loop.js';
 import { runToolPreview } from './agent/tool-preview.js';
 import { createInvestigation } from './agent/investigation.js';
 import { lookupPastCases } from './agent/tools/past-cases.js';
@@ -109,11 +110,12 @@ export function dashboard(db) {
       res.status(error.status).json({error:error.message});
     }
   });
-  router.post('/alerts/:id/tool-preview', async (req,res) => {
+  router.post(['/alerts/:id/tool-preview','/alerts/:id/tool-loop'], async (req,res) => {
     if (!req.is('application/json')) return res.status(415).json({ error:'Expected JSON' });
     const id = /^\d+$/.test(req.params.id) ? Number(req.params.id) : NaN;
     try {
-      res.json(await runToolPreview(id,db.location()));
+      const run = req.path.endsWith('/tool-loop') ? runLoop : runToolPreview;
+      res.json(await run(id,db.location()));
     } catch (error) {
       if (!(error instanceof SearchError)) throw error;
       res.status(error.status).json({error:error.message});

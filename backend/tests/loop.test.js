@@ -122,3 +122,21 @@ test('failed investigations preserve completed steps and hide internal errors',a
     assert.ok(!JSON.stringify(result).includes('private'));
   }
 });
+
+import {suggest} from '../src/agent/verdict.js';
+test('PowerShell excludes unrelated nearby process IDs even when the model cites them',async()=>{
+  const run={stop:'finished',steps:[
+    {name:'log_search',result:{events:[{id:12,direct:1},{id:13,direct:0},{id:14,direct:0}]}},
+    {name:'process_tree',result:{nodes:[{eventId:13},{eventId:12}]}}
+  ]};
+  let shown;
+  const model={invoke(messages){
+    shown=JSON.parse(messages[1][1]).events.map(e=>e.id);
+    return {content:JSON.stringify({verdict:'uncertain',summary:'Review process',confidence:0.6,evidence_event_ids:[12,13,14]})};
+  }};
+  const validate=ids=>({accepted:ids.map(id=>({id})),rejected:[]});
+  const result=await suggest(run,{rule_id:'PS001'},model,validate,new AbortController().signal);
+  assert.deepEqual(shown,[12,13]);
+  assert.deepEqual(result.evidence_event_ids,[12,13]);
+  assert.equal(result.rejected[0].reason,'not_shown');
+});

@@ -1,9 +1,13 @@
+import {sampleConsole} from './sample-console.mjs';
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({channel:'chrome'});
+const fixture=await sampleConsole();
 try {
+  // Simulate a legacy alert created before automatic processing was enabled.
+  fixture.db.exec('DELETE FROM investigation_queue');
   const page=await browser.newPage();
-  await page.goto('http://127.0.0.1:4173');
+  await page.goto(fixture.base);
   await page.locator('.record').filter({hasText:'BF001'}).first().click();
   await page.getByRole('button',{name:'AI Investigation'}).click();
   const pending=page.waitForResponse(r=>r.url().endsWith('/tool-loop'),{timeout:135000});
@@ -49,4 +53,4 @@ try {
   assert.ok(await page.getByRole('button',{name:/^(Run investigation|Re-investigate)$/}).isEnabled());
   assert.match(await assessment.innerText(),/Untriaged/);
   console.log('Timeout UI passed');
-}finally{await browser.close()}
+}finally{await browser.close();await fixture.close()}

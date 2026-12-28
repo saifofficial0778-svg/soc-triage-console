@@ -1,14 +1,16 @@
+import {sampleConsole} from './sample-console.mjs';
 import { createLogSearchTool } from '../../backend/src/agent/tools/log-search-tool.js';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 
 const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || 'chrome'});
+const fixture=await sampleConsole();
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(7000);
-  await page.goto('http://127.0.0.1:4173');
-  const alerts = await (await page.request.get('http://127.0.0.1:4173/api/alerts')).json();
-  const tool = createLogSearchTool(alerts.find(a=>a.rule_id==='BF001').id);
+  await page.goto(fixture.base);
+  const alerts = await (await page.request.get(fixture.base+'/api/alerts')).json();
+  const tool = createLogSearchTool(alerts.find(a=>a.rule_id==='BF001').id,fixture.path);
   async function compareTool(args) {
     const result = JSON.parse(await tool.invoke(args));
     const labels = await page.locator('.log-result p').allTextContents();
@@ -46,4 +48,4 @@ try {
   await page.locator('.log-summary').waitFor();
   assert.ok(await page.locator('.context').count()>0);
   console.log('PowerShell host-only context passed');
-} finally { await browser.close(); }
+} finally { await browser.close(); await fixture.close(); }

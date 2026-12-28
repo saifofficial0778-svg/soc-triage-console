@@ -1,14 +1,16 @@
+import {sampleConsole} from './sample-console.mjs';
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 
-// Run against a local console with the built-in synthetic sample loaded.
+
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "chrome",
 });
+const fixture=await sampleConsole();
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(7000);
-  await page.goto("http://127.0.0.1:4173");
+  await page.goto(fixture.base);
   await page.waitForSelector(".record");
   for (const width of [1366, 820, 390, 360]) {
     await page.setViewportSize({ width, height: 900 });
@@ -44,5 +46,5 @@ try {
     "Dashboard, evidence, search, upload validation and responsive checks passed",
   );
 } finally {
-  await browser.close();
+  await browser.close(); await fixture.close();
 }

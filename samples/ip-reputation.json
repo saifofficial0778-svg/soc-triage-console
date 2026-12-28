@@ -1,0 +1,5 @@
+[
+  {"ip":"192.0.2.240","label":"suspicious","reason":"Synthetic sample: previously reported login activity."},
+  {"ip":"192.0.2.21","label":"trusted","reason":"Synthetic sample: approved office workstation."},
+  {"ip":"192.0.2.22","label":"trusted","reason":"Synthetic sample: approved office workstation."}
+]

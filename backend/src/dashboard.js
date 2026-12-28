@@ -1,8 +1,9 @@
+import { createInvestigation } from './agent/investigation.js';
 import { lookupPastCases } from './agent/tools/past-cases.js';
 import { processTree } from './agent/tools/process-tree.js';
 import { lookupIpReputation } from './agent/tools/ip-reputation.js';
 import { searchLogs, SearchError } from './agent/tools/log-search.js';
-import { Router } from 'express';
+import { Router, json } from 'express';
 
 export function dashboard(db) {
   const router = Router();
@@ -90,6 +91,21 @@ export function dashboard(db) {
     } catch (error) {
       if (!(error instanceof SearchError)) throw error;
       res.status(error.status).json({ error:error.message });
+    }
+  });
+  // Read-only preview. Never trust a list of allowed IDs from the client.
+  router.post('/alerts/:id/check-evidence', json({limit:'8kb'}), async (req,res) => {
+    const id = /^\d+$/.test(req.params.id) ? Number(req.params.id) : NaN;
+    const ids = req.body?.evidence_event_ids;
+    if (!Number.isSafeInteger(id) || id < 1 || !Array.isArray(ids) || ids.length > 100)
+      return res.status(400).json({error:'Invalid alert or evidence list'});
+    try {
+      const run = createInvestigation(id, db.location());
+      const logs = JSON.parse(await run.tools.log_search.invoke({}));
+      res.json({...run.validate(ids), retrieved:logs.events.map(e=>e.id), truncated:logs.truncated});
+    } catch (error) {
+      if (!(error instanceof SearchError)) throw error;
+      res.status(error.status).json({error:error.message});
     }
   });
   return router;

@@ -12,11 +12,12 @@ const schema = z.strictObject({
 });
 
 // One instance per investigation. Neither identifier is a model argument.
-export function createLogSearchTool(alertId, databasePath) {
+export function createLogSearchTool(alertId, databasePath, onResult) {
   if (!Number.isSafeInteger(alertId) || alertId < 1) throw new TypeError('Invalid alert ID');
   return tool(
     async ({ minutesBefore, minutesAfter, scope }) => {
       const result = await searchLogs({ alertId, minutesBefore, minutesAfter, scope }, databasePath);
+      onResult?.(result);
       return JSON.stringify(result);
     },
     {

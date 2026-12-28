@@ -888,3 +888,12 @@ hr + button {
     font-size: 10px;
   }
 }
+.tool-preview p { margin: 12px 0; }
+.tool-preview .spread { flex-wrap: wrap; }
+.tool-preview pre { max-height: 38vh; overflow: auto; }
+.tool-preview summary { color: var(--teal); font-weight: 600; font-size: 14px; }
+.log-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.log-tabs button:last-child { grid-column: auto; }
+@media (max-width: 600px) {
+  .log-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

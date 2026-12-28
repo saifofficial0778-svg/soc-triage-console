@@ -1,3 +1,4 @@
+import { ToolPreview } from "./ToolPreview";
 import { EvidenceCheck } from "./EvidenceCheck";
 import { PastCases } from "./PastCases";
 import { ProcessTree } from "./ProcessTree";
@@ -116,9 +117,17 @@ function Evidence({ item }) {
           >
             Check IDs
           </button>{" "}
+          <button
+            aria-pressed={tab === "model"}
+            onClick={() => setTab("model")}
+          >
+            AI preview
+          </button>{" "}
         </div>
       )}
-      {tab === "check" ? (
+      {tab === "model" ? (
+        <ToolPreview item={item} api={api} />
+      ) : tab === "check" ? (
         <EvidenceCheck item={item} rows={rows} error={error} api={api} />
       ) : tab === "history" ? (
         <PastCases item={item} api={api} date={date} title={title} />

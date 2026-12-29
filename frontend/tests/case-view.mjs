@@ -1,0 +1,58 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { sampleConsole } from "./sample-console.mjs";
+
+const fixture = await sampleConsole();
+let browser;
+try {
+  fixture.db.exec(`
+    INSERT INTO cases(id,alert_id,created_at_ms,status,ai_verdict,confidence)
+    SELECT 42,id,detected_at_ms,'in_review','true_positive',0.91 FROM alerts WHERE rule_id='BF001';
+    INSERT INTO case_history(case_id,action,occurred_at_ms) SELECT id,'created',created_at_ms FROM cases;
+    INSERT INTO agent_runs(id,case_id,model,status,started_at_ms,finished_at_ms)
+    SELECT 7,id,'test','completed',created_at_ms,created_at_ms+10 FROM cases;
+    INSERT INTO agent_trace_steps(run_id,step_no,kind,occurred_at_ms,content)
+    SELECT 7,1,'verdict',finished_at_ms,'{"assessment":{"summary":"Synthetic review","confidence":0.91,"verdict":"true_positive"}}' FROM agent_runs;
+    INSERT INTO cases(id,alert_id,created_at_ms) SELECT 43,id,detected_at_ms FROM alerts WHERE rule_id='PS001';
+  `);
+  browser = await chromium.launch({ channel: "chrome" });
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  const requests = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET" || r.url().includes("/runs/"))
+      requests.push(r.url());
+  });
+  await page.goto(fixture.base);
+  const open = (rule) =>
+    page.locator(".record").filter({ hasText: rule }).first().click();
+  await open("BF001");
+  const view = page.locator(".case-view");
+  await view.getByText("Synthetic review").waitFor();
+  assert.match(await view.innerText(), /91% confidence/);
+  await view.locator(".case-line pre").first().waitFor();
+  await view.getByText("Created · System").last().waitFor();
+  assert.equal(requests.length, 0);
+  await view.getByText(/Run #7 · test/).click();
+  await view.getByText("View raw JSON").waitFor();
+  assert.equal(requests.length, 1);
+  for (const width of [1366, 390, 360]) {
+    await page.setViewportSize({ width, height: 820 });
+    assert.ok(
+      await page
+        .locator("dialog")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+  }
+  await page.keyboard.press("Escape");
+  await open("PS001");
+  await view.getByText("No suggestion available").waitFor();
+  await view.locator(".case-line pre").first().waitFor();
+  assert.equal(requests.length, 1);
+  console.log(
+    "Case overview, evidence, audit, on-demand trace, responsive layout and fallback passed",
+  );
+} finally {
+  await browser?.close();
+  await fixture.close();
+}

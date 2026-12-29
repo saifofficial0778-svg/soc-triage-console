@@ -31,5 +31,15 @@ export function caseDetails(db, id) {
     ...audit.map(h => ({ kind: 'history', id: h.id, at: h.occurred_at_ms })),
     ...runs.map(r => ({ kind: 'run', id: r.runId, at: r.started }))
   ].sort((a, b) => a.at - b.at);
-  return { case: record, alert, evidence, history: audit, runs, timeline };
+  // Later retries must not replace the assessment frozen by a human decision.
+  const assessment = record.ai_verdict && db.prepare(`
+    SELECT json_extract(t.content,'$.assessment.summary') AS summary
+    FROM agent_runs r JOIN agent_trace_steps t ON t.run_id=r.id
+    WHERE r.case_id=? AND r.status='completed' AND t.kind='verdict'
+      AND (? IS NULL OR r.finished_at_ms<=?)
+      AND json_extract(t.content,'$.assessment.verdict')=?
+      AND json_extract(t.content,'$.assessment.confidence')=?
+    ORDER BY r.id DESC LIMIT 1`).get(id, record.decided_at_ms, record.decided_at_ms,
+      record.ai_verdict, record.confidence);
+  return { case: record, summary: assessment?.summary ?? null, alert, evidence, history: audit, runs, timeline };
 }

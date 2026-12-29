@@ -1,3 +1,4 @@
+import { CaseView } from './CaseView';
 import { ToolPreview } from "./ToolPreview";
 import { PastCases } from "./PastCases";
 import { ProcessTree } from "./ProcessTree";
@@ -72,7 +73,7 @@ function Modal({ close, children, label, wide }) {
 
 function Evidence({ item, onSaved }) {
   const [opened,setOpened]=useState(false);
-  const [tab, setTab] = useState("evidence");
+  const [tab, setTab] = useState(item.caseId ? "case" : "evidence");
   const [rows, setRows] = useState(item.raw_log ? [item] : null),
     [error, setError] = useState("");
   useEffect(() => {
@@ -90,6 +91,7 @@ function Evidence({ item, onSaved }) {
       {!item.raw_log && (
         <div className="log-tabs" role="group" aria-label="Alert views">
           {[
+            ...(item.caseId ? [["case","Case overview"]] : []),
             ["evidence","Evidence"],
             ["model","AI Investigation"],
             ["logs","Log search"],
@@ -106,7 +108,7 @@ function Evidence({ item, onSaved }) {
         </div>
       )}
       {opened && <div hidden={tab!=="model"}><ToolPreview key={item.id} item={item} api={api} onSaved={onSaved}/></div>}
-      {tab === "model" ? null : tab === "history" ? (
+      {tab === "case" ? <CaseView key={item.caseId + "-" + item.investigation} item={item} api={api} date={date} title={title} /> : tab === "model" ? null : tab === "history" ? (
         <PastCases item={item} api={api} date={date} title={title} />
       ) : tab === "tree" ? (
         <ProcessTree

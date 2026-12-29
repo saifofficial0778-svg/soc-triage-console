@@ -1,3 +1,4 @@
+import { decideCase } from './decision.js';
 import { caseDetails } from './case-details.js';
 import { saveInvestigation,history,readRun } from './agent/history.js';
 import { runToolPreview } from './agent/tool-preview.js';
@@ -42,6 +43,8 @@ export function dashboard(db) {
       LEFT JOIN events e ON e.id=ae.event_id GROUP BY a.id ORDER BY a.id DESC`).all();
     res.json(alerts);
   });
+
+  router.post('/cases/:id/decision', json({limit:'16kb'}), (req, res) => decideCase(db, req, res));
 
   router.get('/cases/:id', (req, res) => {
     const id = Number(req.params.id);

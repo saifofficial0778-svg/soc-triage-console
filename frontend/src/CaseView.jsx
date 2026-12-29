@@ -1,3 +1,4 @@
+import { Decision } from "./Decision";
 import React, { useEffect, useState } from "react";
 import { TraceEntry } from "./ToolResults";
 import "./case.css";
@@ -89,6 +90,9 @@ export function CaseView({ item, api, date, title }) {
             " UTC"
           : "Pending"}
       </p>
+      {!c.human_verdict && (
+        <Decision data={data} api={api} title={title} saved={setData} />
+      )}
       {c.decision_reason && <p>{c.decision_reason}</p>}
       {c.close_reason && <p>Closing reason · {c.close_reason}</p>}
       <h3>

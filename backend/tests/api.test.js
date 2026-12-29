@@ -118,3 +118,61 @@ test('invalid and unknown case IDs have distinct errors', async t => {
     assert.equal((await request('cases/' + id)).status, 400);
   assert.equal((await request('cases/42')).status, 404);
 });
+
+async function decisionFixture(t) {
+  let db;
+  const request = await setup(t, connection => {
+    db = connection;
+    seedHistory(db);
+    db.exec(`UPDATE cases SET status='in_review',ai_verdict='true_positive',confidence=0.9 WHERE id=7`);
+  });
+  const post = (body, id=7) => request('cases/'+id+'/decision', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({runId:null,...body})
+  });
+  return {db,post};
+}
+
+test('accept records the server actor once and preserves the AI suggestion', async t => {
+  const {post} = await decisionFixture(t);
+  const body = {action:'accept',verdict:'true_positive',decided_by:1};
+  const result = await (await post(body)).json();
+  assert.equal(result.case.status,'reviewed');
+  assert.equal(result.case.ai_verdict,result.case.human_verdict);
+  assert.match(result.case.reviewer,/^local:/);
+  assert.deepEqual(result.history.map(h=>h.action),['accepted']);
+  assert.equal((await post(body)).status,409);
+});
+
+test('override requires a different verdict and a meaningful reason', async t => {
+  const {post} = await decisionFixture(t);
+  const body = {action:'override',verdict:'false_positive',reason:'  Approved task  '};
+  for (const change of [{reason:' \t '},{verdict:'true_positive'},{action:'accept'},{verdict:'unknown'}])
+    assert.equal((await post({...body,...change})).status,400);
+  const data = await (await post(body)).json();
+  assert.equal(data.case.ai_verdict,'true_positive');
+  assert.equal(data.case.human_verdict,'false_positive');
+  assert.equal(data.history[0].action,'overridden');
+  assert.equal(data.history[0].note,'Approved task');
+});
+
+test('manual decision cancels pending retry and requires a reason', async t => {
+  const {db,post} = await decisionFixture(t);
+  db.exec(`UPDATE cases SET status='untriaged',ai_verdict=NULL,confidence=NULL WHERE id=7;
+    INSERT OR REPLACE INTO investigation_queue(alert_id,retry_count) VALUES(7,1)`);
+  const body = {action:'decide',verdict:'uncertain'};
+  assert.equal((await post(body)).status,400);
+  const data = await (await post({...body,reason:'Missing context'})).json();
+  assert.equal(data.history[0].action,'decided');
+  assert.equal(db.prepare('SELECT 1 FROM investigation_queue WHERE alert_id=7').get(),undefined);
+});
+
+test('stale, closed and unknown cases cannot receive a decision', async t => {
+  const {post,db} = await decisionFixture(t);
+  const body = {action:'accept',verdict:'true_positive'};
+  db.exec("INSERT INTO agent_runs(case_id,model,started_at_ms) VALUES(7,'test',501)");
+  assert.equal((await post(body)).status,409);
+  assert.equal((await post(body,1)).status,409);
+  assert.equal((await post(body,999)).status,404);
+  assert.equal(db.prepare('SELECT human_verdict FROM cases WHERE id=7').get().human_verdict,null);
+});

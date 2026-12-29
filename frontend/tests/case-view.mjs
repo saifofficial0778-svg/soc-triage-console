@@ -49,6 +49,33 @@ try {
   await view.getByText("No suggestion available").waitFor();
   await view.locator(".case-line pre").first().waitFor();
   assert.equal(requests.length, 1);
+  const click = (name) =>
+    view.getByRole("button", { name, exact: true }).click();
+  await click("Record decision");
+  await view.getByLabel("Analyst verdict").selectOption("uncertain");
+  await view.getByLabel("Decision reason").fill("Missing context");
+  await click("Confirm decision");
+  await view.getByText(/Uncertain by local:/).waitFor();
+  await page.keyboard.press("Escape");
+  await open("BF001");
+  await click("Accept");
+  await click("Cancel");
+  await click("Override");
+  await view.getByLabel("Analyst verdict").selectOption("false_positive");
+  assert.ok(
+    await view.getByRole("button", { name: "Confirm decision" }).isDisabled(),
+  );
+  await view.getByLabel("Decision reason").fill("Verified maintenance");
+  await click("Confirm decision");
+  await view.getByText(/False positive by local:/).waitFor();
+  await page.reload();
+  await open("BF001");
+  await view
+    .getByText(/Overridden · local:/)
+    .last()
+    .waitFor();
+  assert.equal(await view.getByRole("button", { name: "Override" }).count(), 0);
+  console.log("Manual decision, cancel, override and audit persistence passed");
   console.log(
     "Case overview, evidence, audit, on-demand trace, responsive layout and fallback passed",
   );

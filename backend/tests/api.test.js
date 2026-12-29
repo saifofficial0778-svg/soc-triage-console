@@ -1,3 +1,4 @@
+import { seedHistory } from './fixtures/history.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -5,9 +6,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../src/migrate.js';
 import { createApp } from '../src/app.js';
 
-async function setup(t) {
+async function setup(t, seed) {
   const db = new DatabaseSync(':memory:');
   migrate(db);
+  seed?.(db);
   const server = createApp(db).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(async () => {
@@ -69,4 +71,50 @@ test('dashboard counts, evidence and paginated log search reflect loaded events'
   assert.equal(evidence[0].line_number,1);
   assert.equal((await get('logs?q=192.0.2.240&platform=linux')).total,6);
   assert.equal((await get('logs?page=1')).events.length,15);
+});
+
+test('case details isolate evidence, audit and runs using the case ID', async t => {
+  const request = await setup(t, db => {
+    seedHistory(db);
+    db.exec(`
+      UPDATE cases SET id=42, assigned_to=1 WHERE id=10;
+      INSERT INTO case_evidence VALUES (42,3),(42,1),(1,2);
+      INSERT INTO case_history(case_id,actor_id,action,occurred_at_ms,note)
+        VALUES (42,1,'commented',2500,'Checked'),(42,NULL,'created',500,NULL);
+      INSERT INTO agent_runs(case_id,model,status,started_at_ms,finished_at_ms)
+        VALUES (42,'test','completed',2100,2200),(1,'test','completed',400,500);
+      PRAGMA query_only=ON;
+    `);
+  });
+  const alerts = await (await request('alerts')).json();
+  assert.equal(alerts.find(a => a.id === 10).caseId, 42);
+  const response = await request('cases/42');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const data = await response.json();
+  assert.equal(data.alert.id, 10);
+  assert.equal(data.case.reviewer, 'reviewer');
+  assert.equal(data.case.assignee, 'reviewer');
+  assert.equal(data.case.human_verdict, 'false_positive');
+  assert.deepEqual(data.evidence.map(e => [e.id,e.detected,e.cited]), [[1,0,1],[3,1,1]]);
+  assert.equal(data.evidence[1].raw_log, 'test C');
+  assert.deepEqual(data.history.map(h => h.actor), [null,'reviewer']);
+  assert.deepEqual(data.runs.map(r => r.runId), [1]);
+  assert.deepEqual(data.timeline.map(item => item.at), [100,300,500,2000,2100,2500]);
+  assert.ok(!JSON.stringify(data).includes('password_hash'));
+});
+
+test('untriaged case retains detection evidence without an AI verdict', async t => {
+  const request = await setup(t, seedHistory);
+  const data = await (await request('cases/7')).json();
+  assert.equal(data.case.ai_verdict, null);
+  assert.deepEqual(data.evidence.map(e => [e.id,e.detected,e.cited]), [[2,1,0]]);
+  assert.deepEqual(data.runs, []);
+});
+
+test('invalid and unknown case IDs have distinct errors', async t => {
+  const request = await setup(t);
+  for (const id of ['0','-1','1e2','1.5','9007199254740992'])
+    assert.equal((await request('cases/' + id)).status, 400);
+  assert.equal((await request('cases/42')).status, 404);
 });

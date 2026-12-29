@@ -1,3 +1,4 @@
+import { caseDetails } from './case-details.js';
 import { saveInvestigation,history,readRun } from './agent/history.js';
 import { runToolPreview } from './agent/tool-preview.js';
 import { createInvestigation } from './agent/investigation.js';
@@ -28,7 +29,7 @@ export function dashboard(db) {
 
   router.get('/alerts', (req, res) => {
     const alerts = db.prepare(`
-      SELECT a.*,
+      SELECT a.*, (SELECT id FROM cases WHERE alert_id=a.id) AS caseId,
         CASE WHEN q.alert_id IS NOT NULL THEN
           CASE WHEN q.owner IS NULL AND q.retry_count>0 THEN 'retry'
           WHEN q.owner IS NULL THEN 'queued' ELSE 'running' END
@@ -40,6 +41,15 @@ export function dashboard(db) {
       FROM alerts a LEFT JOIN investigation_queue q ON q.alert_id=a.id LEFT JOIN alert_events ae ON ae.alert_id=a.id
       LEFT JOIN events e ON e.id=ae.event_id GROUP BY a.id ORDER BY a.id DESC`).all();
     res.json(alerts);
+  });
+
+  router.get('/cases/:id', (req, res) => {
+    const id = Number(req.params.id);
+    if (!/^[1-9][0-9]*$/.test(req.params.id) || !Number.isSafeInteger(id))
+      return res.status(400).json({ error: 'Invalid case ID' });
+    const details = caseDetails(db, id);
+    if (!details) return res.status(404).json({ error: 'Case not found' });
+    res.json(details);
   });
 
   router.get('/alerts/:id/evidence', (req, res) => {

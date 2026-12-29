@@ -1,3 +1,4 @@
+import { updateCase } from './case-actions.js';
 import { decideCase } from './decision.js';
 import { caseDetails } from './case-details.js';
 import { saveInvestigation,history,readRun } from './agent/history.js';
@@ -44,6 +45,7 @@ export function dashboard(db) {
     res.json(alerts);
   });
 
+  router.post('/cases/:id/actions', json({limit:'16kb'}), (req, res) => updateCase(db, req, res));
   router.post('/cases/:id/decision', json({limit:'16kb'}), (req, res) => decideCase(db, req, res));
 
   router.get('/cases/:id', (req, res) => {

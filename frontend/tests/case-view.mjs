@@ -75,6 +75,33 @@ try {
     .last()
     .waitFor();
   assert.equal(await view.getByRole("button", { name: "Override" }).count(), 0);
+  await click("Assign");
+  await view.getByLabel("Assign to").selectOption({ index: 1 });
+  await click("Save assignment");
+  await view
+    .getByText(/Assigned · local:/)
+    .last()
+    .waitFor();
+  await click("Comment");
+  await view.getByLabel("Case comment").fill("Reviewed source event");
+  await click("Add comment");
+  await view.getByText("Reviewed source event").waitFor();
+  await click("Close case");
+  assert.ok(
+    await view.getByRole("button", { name: "Confirm closure" }).isDisabled(),
+  );
+  await view.getByLabel("Closing reason").fill("Review finished");
+  await click("Confirm closure");
+  await view.getByText(/Closing reason · Review finished/).waitFor();
+  await page.reload();
+  await open("BF001");
+  await view
+    .getByText(/Closed · local:/)
+    .last()
+    .waitFor();
+  await view.getByText("Reviewed source event").waitFor();
+  assert.equal(await view.locator(".decision-actions").count(), 0);
+  console.log("Assignment, comment and closure passed");
   console.log("Manual decision, cancel, override and audit persistence passed");
   console.log(
     "Case overview, evidence, audit, on-demand trace, responsive layout and fallback passed",

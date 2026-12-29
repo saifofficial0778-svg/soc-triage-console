@@ -1,3 +1,4 @@
+import { localName } from './actor.js';
 import { history } from './agent/history.js';
 
 export function caseDetails(db, id) {
@@ -41,5 +42,7 @@ export function caseDetails(db, id) {
       AND json_extract(t.content,'$.assessment.confidence')=?
     ORDER BY r.id DESC LIMIT 1`).get(id, record.decided_at_ms, record.decided_at_ms,
       record.ai_verdict, record.confidence);
-  return { case: record, summary: assessment?.summary ?? null, alert, evidence, history: audit, runs, timeline };
+  const assignees = db.prepare('SELECT username FROM users UNION SELECT ? ORDER BY 1')
+    .all(localName).map(row => row.username);
+  return { case: record, assignees, summary: assessment?.summary ?? null, alert, evidence, history: audit, runs, timeline };
 }

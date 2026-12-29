@@ -176,3 +176,49 @@ test('stale, closed and unknown cases cannot receive a decision', async t => {
   assert.equal((await post(body,999)).status,404);
   assert.equal(db.prepare('SELECT human_verdict FROM cases WHERE id=7').get().human_verdict,null);
 });
+
+async function actionFixture(t) {
+  const request = await setup(t,seedHistory);
+  return (id,body) => request('cases/'+id+'/actions',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  });
+}
+
+test('assignment validates the user and previous owner, then audits reassignment',async t=>{
+  const post = await actionFixture(t);
+  const assign = {action:'assign',previous:null,assignee:'reviewer'};
+  assert.equal((await post(7,{...assign,assignee:'missing'})).status,400);
+  const data = await (await post(7,assign)).json();
+  assert.equal(data.case.assignee,'reviewer');
+  const local = data.assignees.find(name=>name.startsWith('local:'));
+  assert.equal((await post(7,{...assign,assignee:local})).status,409);
+  const changed = await (await post(7,{...assign,assignee:local,previous:'reviewer'})).json();
+  assert.equal(changed.case.assignee,local);
+  assert.deepEqual(changed.history.map(h=>[h.previous_value,h.new_value]),[[null,'reviewer'],['reviewer',local]]);
+});
+
+test('comments retain actor and note without changing the verdict',async t=>{
+  const post = await actionFixture(t);
+  for (const note of ['  ','x'.repeat(2001),42])
+    assert.equal((await post(7,{action:'comment',note})).status,400);
+  const data = await (await post(7,{action:'comment',note:' Checked host ',actor_id:1})).json();
+  assert.equal(data.case.status,'untriaged');
+  assert.equal(data.history.length,1);
+  assert.equal(data.history[0].note,'Checked host');
+  assert.match(data.history[0].actor,/^local:/);
+});
+
+test('closure requires review and reason, audits once and locks further actions',async t=>{
+  const post = await actionFixture(t);
+  const close = {action:'close',note:'Review complete'};
+  assert.equal((await post(7,close)).status,409);
+  assert.equal((await post(2,{...close,note:'  '})).status,400);
+  assert.equal((await post(99,close)).status,404);
+  const data = await (await post(2,close)).json();
+  assert.equal(data.case.status,'closed');
+  assert.equal(data.case.close_reason,close.note);
+  assert.equal(data.history[0].action,'closed');
+  assert.equal(data.history[0].note,close.note);
+  for (const action of ['comment','close','assign'])
+    assert.equal((await post(2,{...close,action})).status,409);
+});

@@ -1,3 +1,4 @@
+import { CaseActions } from "./CaseActions";
 import { Decision } from "./Decision";
 import React, { useEffect, useState } from "react";
 import { TraceEntry } from "./ToolResults";
@@ -63,6 +64,11 @@ export function CaseView({ item, api, date, title }) {
         <span>{title(c.status)}</span>
         <span>{c.assignee || "Unassigned"}</span>
       </div>
+      {c.status !== "closed" && (
+        <div style={{ marginBottom: 14 }}>
+          <CaseActions data={data} api={api} saved={setData} />
+        </div>
+      )}
       <section className="case-assessment" aria-label="AI assessment">
         <div className="eyebrow">AI ASSESSMENT</div>
         <h2>

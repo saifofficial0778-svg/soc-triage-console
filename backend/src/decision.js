@@ -1,4 +1,4 @@
-import { userInfo } from 'node:os';
+import { localActor } from './actor.js';
 import { caseDetails } from './case-details.js';
 
 const verdicts = ['true_positive', 'false_positive', 'uncertain'];
@@ -30,13 +30,9 @@ export function decideCase(db, req, res) {
     if (expected !== 'accept' && !note)
       return reject(400, 'A decision reason is required.');
 
-    // Until login is available, attribute actions only to the local server account.
-    const username = 'local:' + userInfo().username;
-    db.prepare(`INSERT INTO users(username,password_hash) VALUES (?, '!')
-      ON CONFLICT(username) DO NOTHING`).run(username);
     db.prepare(`UPDATE cases SET status='reviewed', human_verdict=?,
-      decided_by=(SELECT id FROM users WHERE username=?), decided_at_ms=?, decision_reason=?
-      WHERE id=?`).run(verdict, username, Date.now(), note || null, id);
+      decided_by=?, decided_at_ms=?, decision_reason=?
+      WHERE id=?`).run(verdict, localActor(db), Date.now(), note || null, id);
     const result = caseDetails(db, id);
     db.exec('COMMIT');
     return res.json(result);

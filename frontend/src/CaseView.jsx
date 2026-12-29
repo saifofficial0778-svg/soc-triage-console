@@ -38,7 +38,7 @@ function Run({ item, run, api }) {
   );
 }
 
-export function CaseView({ item, api, date, title }) {
+export function CaseView({ item, api, date, title, onSaved }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -53,6 +53,11 @@ export function CaseView({ item, api, date, title }) {
   if (error) return <p role="alert">{error}</p>;
   if (!data) return <p role="status">Loading case...</p>;
   const { case: c, alert, evidence, runs, timeline, history } = data;
+  const compatible = Array.isArray(data.assignees);
+  function saved(next) {
+    setData(next);
+    if (next.case.status !== c.status) onSaved();
+  }
   const events = new Map(evidence.map((e) => [e.id, e]));
   const actions = new Map(history.map((h) => [h.id, h]));
   const attempts = new Map(runs.map((r) => [r.runId, r]));
@@ -64,9 +69,10 @@ export function CaseView({ item, api, date, title }) {
         <span>{title(c.status)}</span>
         <span>{c.assignee || "Unassigned"}</span>
       </div>
-      {c.status !== "closed" && (
+      {!compatible && <p role="alert">Case editing unavailable. Restart the console server and refresh this page.</p>}
+      {compatible && c.status !== "closed" && (
         <div style={{ marginBottom: 14 }}>
-          <CaseActions data={data} api={api} saved={setData} />
+          <CaseActions data={data} api={api} saved={saved} />
         </div>
       )}
       <section className="case-assessment" aria-label="AI assessment">
@@ -96,8 +102,8 @@ export function CaseView({ item, api, date, title }) {
             " UTC"
           : "Pending"}
       </p>
-      {!c.human_verdict && (
-        <Decision data={data} api={api} title={title} saved={setData} />
+      {compatible && !c.human_verdict && (
+        <Decision data={data} api={api} title={title} saved={saved} />
       )}
       {c.decision_reason && <p>{c.decision_reason}</p>}
       {c.close_reason && <p>Closing reason · {c.close_reason}</p>}

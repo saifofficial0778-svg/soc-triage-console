@@ -68,6 +68,7 @@ try {
   await view.getByLabel("Decision reason").fill("Verified maintenance");
   await click("Confirm decision");
   await view.getByText(/False positive by local:/).waitFor();
+  await page.locator(".record").filter({hasText:"BF001"}).getByText("Reviewed").waitFor();
   await page.reload();
   await open("BF001");
   await view
@@ -93,6 +94,7 @@ try {
   await view.getByLabel("Closing reason").fill("Review finished");
   await click("Confirm closure");
   await view.getByText(/Closing reason · Review finished/).waitFor();
+  await page.locator(".record").filter({hasText:"BF001"}).getByText("Closed").waitFor();
   await page.reload();
   await open("BF001");
   await view
@@ -101,6 +103,27 @@ try {
     .waitFor();
   await view.getByText("Reviewed source event").waitFor();
   assert.equal(await view.locator(".decision-actions").count(), 0);
+  await page.keyboard.press("Escape");
+  const day = new Date(fixture.db.prepare("SELECT detected_at_ms FROM alerts WHERE rule_id='BF001'").get().detected_at_ms).toISOString().slice(0,10);
+  await page.getByRole("button",{name:"Daily report"}).click();
+  await page.getByLabel("Detection date (UTC)").fill(day);
+  const [preview] = await Promise.all([page.context().waitForEvent("page",{timeout:6000}),page.getByRole("button",{name:"Preview report"}).click()]);
+  const row = preview.locator("tbody tr").filter({hasText:"#42"});
+  await row.waitFor({timeout:5000});
+  assert.match(await row.innerText(),/Closed.*True positive.*False positive/s);
+  await preview.close();
+  await page.keyboard.press("Escape");
+  await page.route("**/api/cases/43",async route=>{
+    const response=await route.fetch();
+    const json=await response.json();
+    delete json.assignees;
+    await route.fulfill({response,json});
+  });
+  await open("PS001");
+  await view.getByText(/Case editing unavailable/).waitFor();
+  await view.locator(".case-line pre").first().waitFor();
+  assert.equal(await view.locator(".decision-actions").count(),0);
+  console.log("Dashboard status and closed report passed");
   console.log("Assignment, comment and closure passed");
   console.log("Manual decision, cancel, override and audit persistence passed");
   console.log(

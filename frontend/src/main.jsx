@@ -108,7 +108,7 @@ function Evidence({ item, onSaved }) {
         </div>
       )}
       {opened && <div hidden={tab!=="model"}><ToolPreview key={item.id} item={item} api={api} onSaved={onSaved}/></div>}
-      {tab === "case" ? <CaseView key={item.caseId + "-" + item.investigation} item={item} api={api} date={date} title={title} /> : tab === "model" ? null : tab === "history" ? (
+      {tab === "case" ? <CaseView onSaved={onSaved} key={item.caseId + "-" + item.investigation} item={item} api={api} date={date} title={title} /> : tab === "model" ? null : tab === "history" ? (
         <PastCases item={item} api={api} date={date} title={title} />
       ) : tab === "tree" ? (
         <ProcessTree
@@ -373,6 +373,7 @@ function Queue({ logs, alerts, open, version }) {
         ))}
       </div>
       {rows?.map((a) => {
+        const state = ["reviewed", "closed"].includes(a.caseStatus) ? a.caseStatus : a.investigation;
         const Icon = logs
           ? FileText
           : { PS001: Terminal, ADM001: UserPlus, BF001: Fingerprint }[
@@ -389,8 +390,8 @@ function Queue({ logs, alerts, open, version }) {
                 <small>
                   {logs ? "#" + a.id : a.rule_id} <b>·</b>{" "}
                   {title(a.platform || "unknown")}
-                  {!logs && a.investigation && <span className="ai-state" data-state={a.investigation}>
-                    {{queued:"Queued",retry:"Retry scheduled",running:"Investigating",ready:"Ready for review",untriaged:"Untriaged"}[a.investigation]}
+                  {!logs && state && <span className="ai-state" data-state={state}>
+                    {{queued:"Queued",retry:"Retry scheduled",running:"Investigating",ready:"Ready for review",untriaged:"Untriaged",reviewed:"Reviewed",closed:"Closed"}[state]}
                   </span>}
                 </small>
               </span>

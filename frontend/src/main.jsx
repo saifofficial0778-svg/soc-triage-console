@@ -169,6 +169,19 @@ function Evidence({ item, onSaved }) {
   );
 }
 
+function Report({ alerts }) {
+  const latest = alerts.reduce((t,a)=>Math.max(t,a.detected_at_ms),0);
+  return <form action="/api/reports/daily" target="_blank" rel="noopener">
+    <h2>Daily report</h2>
+    <p>Choose the alert detection date. The report shows current decisions and excludes raw logs and comments.</p>
+    <label>Detection date (UTC)
+      <input type="date" name="date" required defaultValue={date(latest || Date.now()).slice(0,10)} />
+    </label>
+    <button className="primary">Preview report</button>
+    <button name="download" value="1" formTarget="_self">Download HTML</button>
+  </form>;
+}
+
 function Import({ done }) {
   const [file, setFile] = useState(null),
     [platform, setPlatform] = useState("linux"),
@@ -533,6 +546,7 @@ function App() {
             </p>
           </div>
           <div className="actions">
+            {!logs && <button onClick={()=>setModal("report")}>Daily report</button>}
             <button
               aria-label="Refresh"
               title="Refresh"
@@ -594,11 +608,11 @@ function App() {
       </main>
       {modal && (
         <Modal
-          label={modal === "import" ? "Import logs" : "Source evidence"}
-          wide={modal !== "import"}
+          label={modal === "report" ? "Daily report" : modal === "import" ? "Import logs" : "Source evidence"}
+          wide={typeof modal === "object"}
           close={() => setModal(null)}
         >
-          {modal === "import" ? (
+          {modal === "report" ? <Report alerts={data?.alerts ?? []}/> : modal === "import" ? (
             <Import
               done={(msg) => {
                 setModal(null);

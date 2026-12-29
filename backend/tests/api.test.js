@@ -222,3 +222,28 @@ test('closure requires review and reason, audits once and locks further actions'
   for (const action of ['comment','close','assign'])
     assert.equal((await post(2,{...close,action})).status,409);
 });
+
+test('daily report includes UTC start, excludes next day and separates case counts', async t=>{
+  const request = await setup(t,db=>{
+    seedHistory(db);
+    db.exec(`INSERT INTO alerts VALUES (11,'TEST','<script>unsafe</script>','high',0),
+      (12,'TEST','Tomorrow','high',86400000);
+      INSERT INTO case_history(case_id,actor_id,action,occurred_at_ms,note)
+      VALUES(1,1,'commented',800,'Private note');
+      PRAGMA query_only=ON;`);
+  });
+  const response = await request('reports/daily?date=1970-01-01&download=1');
+  assert.match(response.headers.get('content-disposition'),/sentra-1970-01-01.html/);
+  const html = await response.text();
+  for(const [key,n] of Object.entries({Alerts:11,Pending:2,Reviewed:8,Closed:1}))
+    assert.ok(html.includes('<dt>'+key+'</dt><dd>'+n+'</dd>'));
+  assert.match(html,/&lt;script&gt;/);
+  assert.doesNotMatch(html,/Tomorrow|<script>|Private note|test A|reviewer|Employee confirmed/);
+});
+
+test('daily report rejects invalid dates and handles empty dates',async t=>{
+  const request=await setup(t);
+  for(const date of ['','2026-02-29','2026-13-01','invalid'])
+    assert.equal((await request('reports/daily?date='+date)).status,400);
+  assert.match(await (await request('reports/daily?date=2028-02-29')).text(),/No alerts detected/);
+});

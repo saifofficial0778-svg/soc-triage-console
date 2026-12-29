@@ -908,3 +908,7 @@ hr + button {
 .ai-state[data-state="untriaged"] {color:#964810}
 .auto-status {padding:18px;background:#eff7f6;border-radius:12px}
 .auto-status p {margin-bottom:0}
+@media (max-width: 620px) {
+  .heading {flex-wrap:wrap; gap:12px}
+  .actions {flex-wrap:wrap}
+}

@@ -1,3 +1,4 @@
+import { dailyReport } from './daily-report.js';
 import { updateCase } from './case-actions.js';
 import { decideCase } from './decision.js';
 import { caseDetails } from './case-details.js';
@@ -12,6 +13,7 @@ import { Router, json } from 'express';
 
 export function dashboard(db) {
   const router = Router();
+  router.get('/reports/daily', (req, res) => dailyReport(db, req, res));
   router.get('/overview', (req, res) => {
     const stats = db.prepare(`
       SELECT count(*) AS events, count(DISTINCT host) AS hosts,

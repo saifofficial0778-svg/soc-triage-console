@@ -25,3 +25,7 @@ For model or timeout changes edit config.json, then run docker compose down and 
 ## Optional local overrides
 
 [Windows host Ollama and D drive storage](docs/docker.md). Leave .env absent for reviewer defaults.
+
+## Evaluation
+
+See the [synthetic detection and triage baseline](docs/triage-accuracy.md) for measured results, interpretation and reproduction commands.

@@ -32,22 +32,26 @@ export function evaluateSamples() {
   try {
     migrate(db);
     loadSamples(db);
-    const count = db.prepare('SELECT count(*) AS n FROM events').get().n;
-    const alerts = db.prepare('SELECT id, rule_id AS rule FROM alerts ORDER BY id').all();
-    const evidence = db.prepare(`
-      SELECT source_file, line_number FROM alert_events
-      JOIN events ON events.id = alert_events.event_id WHERE alert_id = ?
-    `);
-    for (const alert of alerts) {
-      alert.evidence = evidence.all(alert.id).map(e => [e.source_file, e.line_number]);
-    }
-    // Read labels only after detection has finished.
-    const truth = JSON.parse(readFileSync(new URL('../../samples/ground-truth.json', import.meta.url)));
-    if (count !== truth.totalEvents) throw new Error('Unexpected dataset size: ' + count);
-    return { count, ...score(truth.expectedAlerts, alerts) };
+    return scoreDetections(db);
   } finally {
     db.close();
   }
+}
+
+export function scoreDetections(db) {
+  const count = db.prepare('SELECT count(*) AS n FROM events').get().n;
+  const alerts = db.prepare('SELECT id, rule_id AS rule FROM alerts ORDER BY id').all();
+  const evidence = db.prepare(`
+    SELECT source_file, line_number FROM alert_events
+    JOIN events ON events.id = alert_events.event_id WHERE alert_id = ?
+  `);
+  for (const alert of alerts) {
+    alert.evidence = evidence.all(alert.id).map(e => [e.source_file, e.line_number]);
+  }
+  // Read labels only after detection has finished.
+  const truth = JSON.parse(readFileSync(new URL('../../samples/ground-truth.json', import.meta.url)));
+  if (count !== truth.totalEvents) throw new Error('Unexpected dataset size: ' + count);
+  return { count, ...score(truth.expectedAlerts, alerts) };
 }
 
 if (import.meta.main) {

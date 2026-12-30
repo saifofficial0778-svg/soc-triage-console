@@ -1,3 +1,4 @@
+import { config } from './config.js';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { Router, json } from 'express';
@@ -5,7 +6,7 @@ import { createRateLimiter } from './rate-limiter.js';
 
 const derive = promisify(scrypt);
 const options = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
-const ttl = 8 * 60 * 60 * 1000;
+const ttl = config.sessionMs;
 const cookie = 'sentra_session';
 const flags = { httpOnly: true, sameSite: 'strict', path: '/api' };
 
@@ -25,7 +26,7 @@ export async function addAnalyst(db, username, password) {
 export function authentication(db, now = Date.now) {
   const router = Router();
   const sessions = new Map();
-  const limit = createRateLimiter({ limit: 5, windowMs: 60000 });
+  const limit = createRateLimiter({ limit: config.rateLimits.login, windowMs: config.rateLimits.windowMs });
   router.use((req,res,next)=>{
     const time = now();
     for (const [key, session] of sessions) {

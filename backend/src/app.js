@@ -1,3 +1,4 @@
+import { config } from './config.js';
 import { createRateLimiter } from './rate-limiter.js';
 import { authentication } from './auth.js';
 import { dashboard } from './dashboard.js';
@@ -52,15 +53,15 @@ export function createApp(db, access = authentication(db)) {
 
   // Separate windows per endpoint and analyst, shared across that analyst's sessions.
   const perAnalyst = limit => createRateLimiter({
-    limit, windowMs: 60000, key: req => req.analyst.id
+    limit, windowMs: config.rateLimits.windowMs, key: req => req.analyst.id
   });
-  app.post('/api/samples/load', perAnalyst(3), (req, res) => {
+  app.post('/api/samples/load', perAnalyst(config.rateLimits.sampleLoad), (req, res) => {
     const result = loadSamples(db);
     res.json({ success: true, ...result,
       message: result.inserted ? 'Sample data loaded successfully' : 'Sample data already loaded' });
   });
 
-  app.post('/api/uploads', perAnalyst(10), receive, (req, res) => {
+  app.post('/api/uploads', perAnalyst(config.rateLimits.upload), receive, (req, res) => {
     if (!req.file) throw new InputError('Missing file');
     const name = req.file.originalname;
     const platform = req.body.platform ?? (/\.json$/i.test(name) ? 'windows' : 'linux');

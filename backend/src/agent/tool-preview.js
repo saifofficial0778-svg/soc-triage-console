@@ -1,3 +1,4 @@
+import { config } from '../config.js';
 import './local-tracing.js';
 import { ChatOllama } from '@langchain/ollama';
 import { createInvestigation } from './investigation.js';
@@ -5,8 +6,8 @@ import { openReadOnly } from './tools/readonly-db.js';
 import { SearchError } from './tools/run-worker.js';
 import { databasePath } from '../db.js';
 
-const baseUrl = 'http://127.0.0.1:11434';
-export const model = 'qwen2.5:7b';
+const baseUrl = config.ollamaUrl;
+export const model = config.agent.model;
 
 function localModel(signal) {
   return new ChatOllama({
@@ -59,7 +60,7 @@ export async function withLocalModel(alertId, path=databasePath, makeModel=local
   const tools = selectTools(investigation.tools,alert);
   busy = true;
   const start = performance.now();
-  const signal = AbortSignal.timeout(120000);
+  const signal = AbortSignal.timeout(config.agent.deadlineMs);
   try {
     const local = makeModel(signal);
     const bound = local.bindTools(Object.values(tools));

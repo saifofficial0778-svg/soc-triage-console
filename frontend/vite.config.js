@@ -1,3 +1,10 @@
+import { config } from "../backend/src/config.js";
+
 export default {
-  server: { host: "127.0.0.1", proxy: { "/api": "http://127.0.0.1:4173" } },
+  server: {
+    host: config.host,
+    port: config.ports.dev,
+    strictPort: true,
+    proxy: { "/api": "http://" + config.host + ":" + config.ports.console }
+  }
 };

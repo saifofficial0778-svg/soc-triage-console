@@ -1,0 +1,6 @@
+{
+  "ports": { "console": 4173, "api": 3000, "dev": 5173, "ollama": 11434 },
+  "agent": { "model": "qwen2.5:7b", "deadlineMs": 120000 },
+  "rateLimits": { "windowMs": 60000, "login": 5, "upload": 10, "sampleLoad": 3 },
+  "sessionHours": 8
+}

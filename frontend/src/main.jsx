@@ -1,3 +1,4 @@
+import { SystemHealth } from './SystemHealth';
 import { Session } from './Session';
 import { CaseView } from './CaseView';
 import { ToolPreview } from "./ToolPreview";
@@ -7,7 +8,7 @@ import { Reputation } from "./Reputation";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  LayoutDashboard,
+  Activity, LayoutDashboard,
   ScrollText,
   Upload,
   Database,
@@ -458,12 +459,13 @@ function Queue({ logs, alerts, open, version }) {
 }
 
 function App({ user, logout, signingOut }) {
-  const [logs, setLogs] = useState(location.hash === "#events"),
+  const [page, setPage] = useState(location.hash),
     [data, setData] = useState(null),
     [modal, setModal] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
+  const logs = page === "#events", health = page === "#health";
   async function refresh() {
     setBusy(true);
     try {
@@ -481,7 +483,7 @@ function App({ user, logout, signingOut }) {
   }
   useEffect(() => {
     refresh();
-    const sync = () => setLogs(location.hash === "#events");
+    const sync = () => setPage(location.hash);
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
@@ -523,7 +525,7 @@ function App({ user, logout, signingOut }) {
             Sentra
           </a>
           <nav>
-            <a className={!logs ? "active" : ""} href="#overview">
+            <a className={!logs && !health ? "active" : ""} href="#overview">
               <LayoutDashboard />
               Overview
             </a>
@@ -531,6 +533,7 @@ function App({ user, logout, signingOut }) {
               <ScrollText />
               Events
             </a>
+            <a className={health ? "active" : ""} href="#health"><Activity/>Health</a>
           </nav>
           <span className="local">
             <LockKeyhole />
@@ -544,6 +547,7 @@ function App({ user, logout, signingOut }) {
         </div>
       </header>
       <main className="shell">
+        {health ? <SystemHealth api={api} date={date}/> : <>
         <div className="heading">
           <div>
             <h1>{logs ? "Event logs" : "Security overview"}</h1>
@@ -610,6 +614,7 @@ function App({ user, logout, signingOut }) {
             version={data.time}
           />
         )}
+        </>}
         <footer>
           Sentra · SOC triage console <span>All timestamps in UTC</span>
         </footer>

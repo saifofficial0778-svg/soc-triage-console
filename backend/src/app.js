@@ -1,3 +1,4 @@
+import { systemHealth } from './health.js';
 import { config } from './config.js';
 import { createRateLimiter } from './rate-limiter.js';
 import { authentication } from './auth.js';
@@ -35,6 +36,7 @@ export function createApp(db, access = authentication(db)) {
   });
 
   app.use('/api', access, dashboard(db));
+  app.get('/api/health/system', async (req, res) => res.json(await systemHealth(db)));
   app.get('/api/health', (req, res) => {
     db.prepare('SELECT 1 FROM events LIMIT 1').get();
     res.json({ status: 'ok', database: 'ready' });

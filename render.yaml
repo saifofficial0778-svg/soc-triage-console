@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: sentra-reviewer-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.demo
+    dockerContext: .
+    healthCheckPath: /demo/alerts
+    autoDeployTrigger: off

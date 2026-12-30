@@ -97,3 +97,20 @@ test('upload budget follows analyst across logins and blocks before file handlin
   assert.equal(bob.status, 415);
   assert.equal(bob.headers.get('ratelimit-remaining'), '9');
 });
+
+test('only one analyst can claim first use, including simultaneous submissions', async t=>{
+  const db = new DatabaseSync(':memory:');
+  migrate(db);
+  const server = createApp(db).listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>{server.close();db.close();});
+  const url = 'http://127.0.0.1:'+server.address().port+'/api/setup';
+  const create = username=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username,password:randomBytes(24).toString('hex')})});
+  assert.equal((await (await fetch(url)).json()).required,true);
+  const responses=await Promise.all([create('first'),create('second')]);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[201,409]);
+  assert.equal((await (await fetch(url)).json()).required,false);
+  assert.equal((await create('third')).status,409);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM users').get().n,1);
+});

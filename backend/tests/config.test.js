@@ -44,6 +44,7 @@ test('Compose reaches host Ollama while native listeners remain local', () => {
   const docker = parseConfig(settings, {SOC_RUNTIME:'compose'});
   assert.equal(native.listenHost,'127.0.0.1');
   assert.equal(docker.listenHost,'0.0.0.0');
-  assert.equal(docker.ollamaUrl,'http://host.docker.internal:'+settings.ports.ollama);
+  assert.equal(docker.ollamaUrl,'http://ollama:11434');
+  assert.equal(parseConfig(settings,{SOC_RUNTIME:'compose',SOC_OLLAMA_MODE:'host'}).ollamaUrl,'http://host.docker.internal:'+settings.ports.ollama);
   assert.equal(docker.host,'127.0.0.1');
 });

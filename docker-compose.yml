@@ -1,10 +1,34 @@
 name: sentra
 services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  model-init:
+    image: node:24-bookworm-slim
+    depends_on:
+      ollama:
+        condition: service_healthy
+    command: ["node", "/init-model.mjs"]
+    volumes:
+      - ./scripts/init-model.mjs:/init-model.mjs:ro
+      - ./config.json:/config.json:ro
+    restart: "no"
+
   console:
-    image: sentra-console:local
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
+    depends_on:
+      model-init:
+        condition: service_completed_successfully
     init: true
     restart: unless-stopped
     environment:
@@ -13,15 +37,8 @@ services:
     ports:
       - "127.0.0.1:${SOC_DOCKER_PORT:-4175}:4173"
     volumes:
-      - type: bind
-        source: "${SOC_DATA_DIR:-D:/Docker volume/soc-triage-console/data}"
-        target: /app/data
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./config.json
-        target: /app/config.json
-        read_only: true
+      - "${SOC_DATA_DIR:-soc-data}:/app/data"
+      - ./config.json:/app/config.json:ro
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
@@ -35,3 +52,7 @@ services:
       timeout: 5s
       retries: 4
       start_period: 10s
+
+volumes:
+  soc-data:
+  models:

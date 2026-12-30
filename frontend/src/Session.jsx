@@ -4,12 +4,17 @@ import { ShieldCheck } from "lucide-react";
 export function Session({ api, children }) {
   const [user, setUser] = useState(undefined);
   const [error, showError] = useState("");
+  const [setup, setSetup] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const expired = () => setUser(null);
     window.addEventListener("session-ended", expired);
-    api("session").then(setUser).catch(e => {
+    api("session").then(setUser).catch(async e => {
+      if (e.status === 401) {
+        try { setSetup((await api("setup")).required); }
+        catch { showError("Could not check account setup. Refresh to retry."); }
+      }
       setUser(null);
       if (e.status !== 401) showError(e.message);
     });
@@ -28,11 +33,16 @@ export function Session({ api, children }) {
     setBusy(true);
     showError("");
     try {
+      if (setup) {
+        await api("setup", {method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify(credentials)});
+        setSetup(false);
+      }
       setUser(await api("login", {
         method: "POST", headers: {"Content-Type":"application/json"},
         body: JSON.stringify(credentials)
       }));
-    } catch(e) { showError(e.message); }
+    } catch(e) { if(e.status===409) setSetup(false); showError(e.message); }
     finally { setBusy(false); }
   }
 
@@ -54,12 +64,12 @@ export function Session({ api, children }) {
   return <main className="sign-in">
     <form onSubmit={login}>
       <div className="brand"><ShieldCheck/> Sentra</div>
-      <div><h1>Analyst sign in</h1><p>Local security operations console</p></div>
+      <div><h1>{setup ? "Create first analyst" : "Analyst sign in"}</h1><p>Local security operations console</p></div>
       <label>Username<input required maxLength={48} name="username" autoComplete="username"/></label>
-      <label>Password<input required maxLength={256} name="password" type="password" autoComplete="current-password"/></label>
+      <label>Password<input required maxLength={256} name="password" type="password" minLength={setup ? 15 : undefined} autoComplete={setup ? "new-password" : "current-password"}/></label>
       {error && <div role="alert">{error}</div>}
-      <button className="primary" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button>
-      <small>First use? Run scripts/add-analyst.ps1 on the console host.</small>
+      <button className="primary" disabled={busy}>{busy ? "Please wait..." : setup ? "Create account and sign in" : "Sign in"}</button>
+      {setup && <small>Use a passphrase of 15 to 256 characters. Setup closes after this first account.</small>}
     </form>
   </main>;
 }

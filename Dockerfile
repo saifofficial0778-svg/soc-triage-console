@@ -23,5 +23,6 @@ COPY database/migrations ./database/migrations
 COPY scripts/generate-*.mjs ./scripts/
 COPY samples ./samples
 COPY config.json ./
+RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 CMD ["node","backend/src/console.js"]

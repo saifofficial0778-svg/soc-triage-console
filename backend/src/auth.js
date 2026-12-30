@@ -11,7 +11,7 @@ const ttl = config.sessionMs;
 const cookie = process.env.SOC_RUNTIME === 'compose' ? 'sentra_docker_session' : 'sentra_session';
 const flags = { httpOnly: true, sameSite: 'strict', path: '/api' };
 
-export async function addAnalyst(db, username, password) {
+export async function addAnalyst(db, username, password, firstOnly = false) {
   if (typeof username !== 'string' || !/^[a-zA-Z0-9_.-]{1,48}$/.test(username))
     throw Error('Use 1-48 letters, digits, dots, underscores or hyphens.');
   if (typeof password !== 'string' || password.trim().length < 15 || password.length > 256)
@@ -19,8 +19,11 @@ export async function addAnalyst(db, username, password) {
   const salt = randomBytes(16);
   const hash = await derive(password, salt, 32, options);
   const encoded = ['scrypt-v1', salt.toString('hex'), hash.toString('hex')].join(':');
-  const result = db.prepare('INSERT INTO users(username,password_hash) VALUES(?,?) ON CONFLICT(username) DO NOTHING')
-    .run(username, encoded);
+  // Recheck inside the insert so concurrent first-use requests cannot both win.
+  const result = db.prepare(`INSERT INTO users(username,password_hash)
+    SELECT ?,? WHERE ?=0 OR NOT EXISTS(SELECT 1 FROM users)
+    ON CONFLICT(username) DO NOTHING`)
+    .run(username, encoded, Number(firstOnly));
   if (!result.changes) throw Error('Username already exists. No changes made.');
 }
 
@@ -36,6 +39,19 @@ export function authentication(db, now = Date.now) {
     req.token = req.headers.cookie?.split(';').map(part => part.trim())
       .find(part => part.startsWith(cookie + '='))?.slice(cookie.length + 1);
     next();
+  });
+  const empty = () => !db.prepare('SELECT 1 FROM users LIMIT 1').get();
+  router.get('/setup', (req,res) => res.json({required:empty()}));
+  router.post('/setup', limit, json({limit:'4kb'}), async (req,res)=>{
+    if (!empty()) return res.status(409).json({error:'Setup complete. Sign in instead.'});
+    try {
+      await addAnalyst(db,req.body?.username,req.body?.password,true);
+      res.status(201).json({created:true});
+    } catch (error) {
+      if (!empty()) return res.status(409).json({error:'Setup complete. Sign in instead.'});
+      if (error.message.startsWith('Use ')) return res.status(400).json({error:error.message});
+      throw error;
+    }
   });
   router.post('/login', limit, json({limit:'4kb'}), async (req,res)=>{
     const {username,password} = req.body ?? {};

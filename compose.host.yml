@@ -1,0 +1,9 @@
+services:
+  ollama:
+    profiles: [bundled-only]
+  model-init:
+    profiles: [bundled-only]
+  console:
+    depends_on: !reset {}
+    environment:
+      SOC_OLLAMA_MODE: host

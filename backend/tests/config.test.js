@@ -38,3 +38,12 @@ test('custom session lifetime and independent budgets survive validation', () =>
   assert.equal(parsed.sessionMs,7200000);
   assert.deepEqual(parsed.rateLimits,rateLimits);
 });
+
+test('Compose reaches host Ollama while native listeners remain local', () => {
+  const native = parseConfig(settings);
+  const docker = parseConfig(settings, {SOC_RUNTIME:'compose'});
+  assert.equal(native.listenHost,'127.0.0.1');
+  assert.equal(docker.listenHost,'0.0.0.0');
+  assert.equal(docker.ollamaUrl,'http://host.docker.internal:'+settings.ports.ollama);
+  assert.equal(docker.host,'127.0.0.1');
+});

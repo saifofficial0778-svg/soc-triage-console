@@ -7,7 +7,8 @@ import { createRateLimiter } from './rate-limiter.js';
 const derive = promisify(scrypt);
 const options = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const ttl = config.sessionMs;
-const cookie = 'sentra_session';
+// Browser cookies are shared across ports. Keep the Docker login independent.
+const cookie = process.env.SOC_RUNTIME === 'compose' ? 'sentra_docker_session' : 'sentra_session';
 const flags = { httpOnly: true, sameSite: 'strict', path: '/api' };
 
 export async function addAnalyst(db, username, password) {
@@ -32,7 +33,8 @@ export function authentication(db, now = Date.now) {
     for (const [key, session] of sessions) {
       if (session.expiresAt <= time) sessions.delete(key);
     }
-    req.token = req.headers.cookie?.match(/(?:^|;\s*)sentra_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+    req.token = req.headers.cookie?.split(';').map(part => part.trim())
+      .find(part => part.startsWith(cookie + '='))?.slice(cookie.length + 1);
     next();
   });
   router.post('/login', limit, json({limit:'4kb'}), async (req,res)=>{

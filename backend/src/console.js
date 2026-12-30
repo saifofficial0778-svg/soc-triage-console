@@ -12,7 +12,7 @@ const db = openDatabase();
 migrate(db);
 const app = createApp(db);
 app.use(express.static(fileURLToPath(new URL('../../frontend/dist/', import.meta.url))));
-const server = app.listen(port, config.host, () => console.log('http://127.0.0.1:' + port));
+const server = app.listen(port, config.listenHost, () => console.log('http://127.0.0.1:' + port));
 let stopQueue;
 server.once('listening',()=>{stopQueue=startQueue(db)});
 server.once('close',async()=>{await stopQueue?.(); db.close()});

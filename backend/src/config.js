@@ -30,11 +30,13 @@ export function parseConfig(input, env = {}) {
   }
   const ports = Object.values(settings.ports);
   if (new Set(ports).size !== ports.length) throw Error('SOC service ports must be distinct');
-  // Hosts stay fixed to loopback, including when a port is overridden.
+  // Docker Desktop resolves the existing host Ollama service. The published port stays on loopback.
+  const docker = env.SOC_RUNTIME === 'compose';
   const host = '127.0.0.1';
   return {
     ...settings, host,
-    ollamaUrl: 'http://' + host + ':' + settings.ports.ollama,
+    listenHost: docker ? '0.0.0.0' : host,
+    ollamaUrl: docker ? 'http://host.docker.internal:' + settings.ports.ollama : 'http://' + host + ':' + settings.ports.ollama,
     leaseMs: settings.agent.deadlineMs + 30000,
     sessionMs: settings.sessionHours * 3600000
   };

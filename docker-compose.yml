@@ -1,0 +1,37 @@
+name: sentra
+services:
+  console:
+    image: sentra-console:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      SOC_RUNTIME: compose
+      SOC_PORT: "4173"
+    ports:
+      - "127.0.0.1:${SOC_DOCKER_PORT:-4175}:4173"
+    volumes:
+      - type: bind
+        source: "${SOC_DATA_DIR:-D:/Docker volume/soc-triage-console/data}"
+        target: /app/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./config.json
+        target: /app/config.json
+        read_only: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4173/api/session').then(r=>process.exit(r.status===401?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sentra | Reviewer demo</title>
+<link rel="stylesheet" href="/demo.css">
+<header><b>Sentra</b> / Reviewer demo <span>Synthetic data only</span></header>
+<main>
+<h1>Investigate an alert</h1>
+<p>Explore three incidents from 20,000 simulated office events.</p>
+<div class="layout">
+<form autocomplete="off">
+<h2>Provider setup</h2>
+<label>Provider<select id="provider"><option value="openrouter">OpenRouter</option><option value="nvidia">NVIDIA NIM</option></select></label>
+<label>Tool-capable model ID<input required id="model" maxlength="128" placeholder="Enter provider model ID"></label>
+<label>Reviewer API key<input required id="key" type="password" autocomplete="off" minlength="8" maxlength="512"></label>
+<p>The demo server forwards your key and synthetic context to the selected provider during this run. It does not save your key. Provider charges may apply.</p>
+<label>Alert<select id="alert" required></select></label>
+<button disabled>Run investigation</button>
+</form>
+<section><h2>Detection evidence</h2><div id="evidence"></div>
+<h2>Agent assessment</h2><div id="result" role="status">Run a review to see the suggestion and tool trace.</div></section>
+</div>
+</main>
+<script src="/demo.js"></script>
+</html>

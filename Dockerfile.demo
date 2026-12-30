@@ -1,0 +1,18 @@
+FROM node:24-bookworm-slim
+WORKDIR /app/backend
+COPY backend/package*.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+WORKDIR /app
+COPY backend/src/agent ./backend/src/agent
+COPY backend/src/demo ./backend/src/demo
+COPY backend/src/parsers ./backend/src/parsers
+COPY backend/src/rules ./backend/src/rules
+COPY backend/src/config.js backend/src/db.js backend/src/migrate.js backend/src/ingest.js backend/src/load-samples.js backend/src/rate-limiter.js ./backend/src/
+COPY database/migrations ./database/migrations
+COPY scripts/generate-*.mjs ./scripts/
+COPY samples ./samples
+COPY config.json ./
+ENV NODE_ENV=production DEMO_CONTAINER=1
+USER node
+EXPOSE 4180
+CMD ["node","backend/src/demo/server.js"]

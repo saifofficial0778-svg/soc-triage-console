@@ -76,3 +76,24 @@ test('invalid credentials share a generic response and attempt six is throttled'
   assert.equal(blocked.status,429);
   assert.ok(Number(blocked.headers.get('retry-after'))>0);
 });
+
+test('upload budget follows analyst across logins and blocks before file handling', async t => {
+  const {db, password, login, request} = await setup(t);
+  await addAnalyst(db, 'bob', password);
+  const signIn = async name => (await login(name)).headers.get('set-cookie').split(';')[0];
+  const alice = await signIn('alice');
+  assert.equal((await request('uploads', '', {})).status, 401);
+  for (let i = 0; i < 10; i++) {
+    const response = await request('uploads', alice, {});
+    assert.equal(response.status, 415);
+    assert.equal(response.headers.get('ratelimit-remaining'), String(9 - i));
+  }
+  await request('logout', alice, {});
+  const denied = await request('uploads', await signIn('alice'), {});
+  assert.equal(denied.status, 429);
+  assert.equal(denied.headers.get('ratelimit-limit'), '10');
+  assert.equal(denied.headers.get('retry-after'), denied.headers.get('ratelimit-reset'));
+  const bob = await request('uploads', await signIn('bob'), {});
+  assert.equal(bob.status, 415);
+  assert.equal(bob.headers.get('ratelimit-remaining'), '9');
+});

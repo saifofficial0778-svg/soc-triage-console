@@ -247,3 +247,21 @@ test('daily report rejects invalid dates and handles empty dates',async t=>{
     assert.equal((await request('reports/daily?date='+date)).status,400);
   assert.match(await (await request('reports/daily?date=2028-02-29')).text(),/No alerts detected/);
 });
+
+test('sample loading allows three calls per minute independently of uploads', async t => {
+  const request = await setup(t);
+  for (const remaining of [2, 1, 0]) {
+    const response = await request('samples/load', { method: 'POST' });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('ratelimit-limit'), '3');
+    assert.equal(response.headers.get('ratelimit-remaining'), String(remaining));
+  }
+  const denied = await request('samples/load', { method: 'POST' });
+  assert.equal(denied.status, 429);
+  const seconds = Number(denied.headers.get('retry-after'));
+  assert.ok(seconds > 0 && seconds <= 60);
+  assert.equal((await denied.json()).retryAfter, seconds);
+  const upload = await request('uploads', { method: 'POST' });
+  assert.equal(upload.status, 415);
+  assert.equal(upload.headers.get('ratelimit-remaining'), '9');
+});

@@ -1,4 +1,3 @@
-import { localActor } from './actor.js';
 import { caseDetails } from './case-details.js';
 
 export function updateCase(db, req, res) {
@@ -21,7 +20,7 @@ export function updateCase(db, req, res) {
       LEFT JOIN users u ON u.id=c.assigned_to WHERE c.id=?`).get(id);
     if (!c) return reject(404,'Case not found');
     if (c.status === 'closed') return reject(409,'This case is closed.');
-    const actor = localActor(db);
+    const actor = req.analyst.id;
     const audit = db.prepare(`INSERT INTO case_history
       (case_id,actor_id,occurred_at_ms,action,previous_value,new_value,note)
       VALUES (?,?,?,?,?,?,?)`);
@@ -30,7 +29,7 @@ export function updateCase(db, req, res) {
       if (previous !== c.username || assignee === c.username)
         return reject(409,'Check the current assignee and choose a different analyst.');
       const target = typeof assignee === 'string' &&
-        db.prepare('SELECT id FROM users WHERE username=?').get(assignee);
+        db.prepare('SELECT id FROM users WHERE username=? AND username NOT LIKE \'local:%\'').get(assignee);
       if (!target) return reject(400,'Unknown analyst');
       db.prepare('UPDATE cases SET assigned_to=? WHERE id=?').run(target.id,id);
       audit.run(id,actor,now,'assigned',c.username,assignee,null);

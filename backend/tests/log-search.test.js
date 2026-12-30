@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { openReadOnly } from '../src/agent/tools/readonly-db.js';
 import { searchLogs } from '../src/agent/tools/log-search.js';
 import { migrate } from '../src/migrate.js';
-import { createApp } from '../src/app.js';
+import { createApp } from './fixtures/app.js';
 import { loadSamples } from '../src/load-samples.js';
 
 test('alert log search', async t => {

@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync,rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { createApp } from '../../backend/src/app.js';
+import { createApp } from '../../backend/tests/fixtures/app.js';
 import { migrate } from '../../backend/src/migrate.js';
 import { seedHistory } from '../../backend/tests/fixtures/history.js';
 import { createPastCasesTool } from '../../backend/src/agent/tools/past-cases-tool.js';

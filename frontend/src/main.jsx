@@ -1,3 +1,4 @@
+import { Session } from './Session';
 import { CaseView } from './CaseView';
 import { ToolPreview } from "./ToolPreview";
 import { PastCases } from "./PastCases";
@@ -40,7 +41,12 @@ async function api(path, options) {
   if (!r.headers.get("content-type")?.includes("application/json"))
     throw Error("Local API unavailable. Check the console server.");
   const data = await r.json();
-  if (!r.ok) throw Error(data.error || "Request failed");
+  if (!r.ok) {
+    if (r.status === 401 && path !== "login")
+      window.dispatchEvent(new Event("session-ended"));
+    const message = r.status === 429 ? "Too many requests. Retry in " + r.headers.get("Retry-After") + " seconds." : data.error;
+    throw Object.assign(Error(message || "Request failed"), {status:r.status});
+  }
   return data;
 }
 
@@ -451,7 +457,7 @@ function Queue({ logs, alerts, open, version }) {
   );
 }
 
-function App() {
+function App({ user, logout, signingOut }) {
   const [logs, setLogs] = useState(location.hash === "#events"),
     [data, setData] = useState(null),
     [modal, setModal] = useState(null),
@@ -528,12 +534,13 @@ function App() {
           </nav>
           <span className="local">
             <LockKeyhole />
-            Local only
+            {user.username} · Local only
           </span>
           <span className={"health " + (error ? "offline" : "")}>
             <b />
             {error ? "Offline" : data ? "Connected" : "Connecting"}
           </span>
+          <button className="sign-out" onClick={logout} disabled={signingOut}>Sign out</button>
         </div>
       </header>
       <main className="shell">
@@ -629,4 +636,4 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<Session api={api}>{(user, logout, signingOut) => <App {...{user, logout, signingOut}} />}</Session>);

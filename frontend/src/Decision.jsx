@@ -82,7 +82,7 @@ export function Decision({ data, api, title, saved }) {
         </>
       )}
       <small>
-        Recorded under the local server account. This decision is final.
+        Recorded under your analyst account. This decision is final.
       </small>
       {error && <div role="alert">{error}</div>}
       <div className="decision-actions">

@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-import {createApp} from '../../backend/src/app.js';
+import {createApp} from '../../backend/tests/fixtures/app.js';
 import {migrate} from '../../backend/src/migrate.js';
 import {startQueue} from '../../backend/src/agent/queue.js';
 

@@ -1,4 +1,3 @@
-import { localActor } from './actor.js';
 import { caseDetails } from './case-details.js';
 
 const verdicts = ['true_positive', 'false_positive', 'uncertain'];
@@ -32,7 +31,7 @@ export function decideCase(db, req, res) {
 
     db.prepare(`UPDATE cases SET status='reviewed', human_verdict=?,
       decided_by=?, decided_at_ms=?, decision_reason=?
-      WHERE id=?`).run(verdict, localActor(db), Date.now(), note || null, id);
+      WHERE id=?`).run(verdict, req.analyst.id, Date.now(), note || null, id);
     const result = caseDetails(db, id);
     db.exec('COMMIT');
     return res.json(result);

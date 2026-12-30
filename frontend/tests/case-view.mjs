@@ -2,9 +2,15 @@ import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { sampleConsole } from "./sample-console.mjs";
 
-const fixture = await sampleConsole();
+import { randomBytes } from "node:crypto";
+import { createApp } from "../../backend/src/app.js";
+import { addAnalyst } from "../../backend/src/auth.js";
+
+const fixture = await sampleConsole(createApp);
+const password = randomBytes(24).toString("hex");
 let browser;
 try {
+  await addAnalyst(fixture.db,"test-analyst",password);
   fixture.db.exec(`
     INSERT INTO cases(id,alert_id,created_at_ms,status,ai_verdict,confidence)
     SELECT 42,id,detected_at_ms,'in_review','true_positive',0.91 FROM alerts WHERE rule_id='BF001';
@@ -24,6 +30,11 @@ try {
       requests.push(r.url());
   });
   await page.goto(fixture.base);
+  await page.getByLabel("Username").fill("test-analyst");
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button",{name:"Sign in"}).click();
+  await page.locator(".record").first().waitFor();
+  requests.length = 0;
   const open = (rule) =>
     page.locator(".record").filter({ hasText: rule }).first().click();
   await open("BF001");
@@ -55,7 +66,7 @@ try {
   await view.getByLabel("Analyst verdict").selectOption("uncertain");
   await view.getByLabel("Decision reason").fill("Missing context");
   await click("Confirm decision");
-  await view.getByText(/Uncertain by local:/).waitFor();
+  await view.getByText(/Uncertain by test-analyst/).waitFor();
   await page.keyboard.press("Escape");
   await open("BF001");
   await click("Accept");
@@ -67,12 +78,12 @@ try {
   );
   await view.getByLabel("Decision reason").fill("Verified maintenance");
   await click("Confirm decision");
-  await view.getByText(/False positive by local:/).waitFor();
+  await view.getByText(/False positive by test-analyst/).waitFor();
   await page.locator(".record").filter({hasText:"BF001"}).getByText("Reviewed").waitFor();
   await page.reload();
   await open("BF001");
   await view
-    .getByText(/Overridden · local:/)
+    .getByText(/Overridden · test-analyst/)
     .last()
     .waitFor();
   assert.equal(await view.getByRole("button", { name: "Override" }).count(), 0);
@@ -80,7 +91,7 @@ try {
   await view.getByLabel("Assign to").selectOption({ index: 1 });
   await click("Save assignment");
   await view
-    .getByText(/Assigned · local:/)
+    .getByText(/Assigned · test-analyst/)
     .last()
     .waitFor();
   await click("Comment");
@@ -98,7 +109,7 @@ try {
   await page.reload();
   await open("BF001");
   await view
-    .getByText(/Closed · local:/)
+    .getByText(/Closed · test-analyst/)
     .last()
     .waitFor();
   await view.getByText("Reviewed source event").waitFor();
@@ -123,6 +134,11 @@ try {
   await view.getByText(/Case editing unavailable/).waitFor();
   await view.locator(".case-line pre").first().waitFor();
   assert.equal(await view.locator(".decision-actions").count(),0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Sign out"}).click();
+  await page.getByLabel("Username").waitFor();
+  assert.equal((await page.request.get(fixture.base+"/api/alerts")).status(),401);
+  console.log("Analyst login, reload and logout passed");
   console.log("Dashboard status and closed report passed");
   console.log("Assignment, comment and closure passed");
   console.log("Manual decision, cancel, override and audit persistence passed");

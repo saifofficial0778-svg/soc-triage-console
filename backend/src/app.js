@@ -1,3 +1,4 @@
+import { authentication } from './auth.js';
 import { dashboard } from './dashboard.js';
 import express from 'express';
 import multer from 'multer';
@@ -18,7 +19,7 @@ function receive(req, res, next) {
   });
 }
 
-export function createApp(db) {
+export function createApp(db, access = authentication(db)) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -31,7 +32,7 @@ export function createApp(db) {
     next();
   });
 
-  app.use('/api', dashboard(db));
+  app.use('/api', access, dashboard(db));
   app.get('/api/health', (req, res) => {
     db.prepare('SELECT 1 FROM events LIMIT 1').get();
     res.json({ status: 'ok', database: 'ready' });

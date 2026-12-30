@@ -1,4 +1,4 @@
-import { createApp } from '../src/app.js';
+import { createApp } from './fixtures/app.js';
 import { once } from 'node:events';
 import { createIpReputationTool } from '../src/agent/tools/ip-reputation-tool.js';
 import test from 'node:test';

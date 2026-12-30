@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../src/migrate.js';
-import { createApp } from '../src/app.js';
+import { createApp } from './fixtures/app.js';
 
 async function setup(t, seed) {
   const db = new DatabaseSync(':memory:');
@@ -139,7 +139,7 @@ test('accept records the server actor once and preserves the AI suggestion', asy
   const result = await (await post(body)).json();
   assert.equal(result.case.status,'reviewed');
   assert.equal(result.case.ai_verdict,result.case.human_verdict);
-  assert.match(result.case.reviewer,/^local:/);
+  assert.match(result.case.reviewer,/^test-analyst$/);
   assert.deepEqual(result.history.map(h=>h.action),['accepted']);
   assert.equal((await post(body)).status,409);
 });
@@ -190,7 +190,7 @@ test('assignment validates the user and previous owner, then audits reassignment
   assert.equal((await post(7,{...assign,assignee:'missing'})).status,400);
   const data = await (await post(7,assign)).json();
   assert.equal(data.case.assignee,'reviewer');
-  const local = data.assignees.find(name=>name.startsWith('local:'));
+  const local = data.assignees.find(name=>name==='test-analyst');
   assert.equal((await post(7,{...assign,assignee:local})).status,409);
   const changed = await (await post(7,{...assign,assignee:local,previous:'reviewer'})).json();
   assert.equal(changed.case.assignee,local);
@@ -205,7 +205,7 @@ test('comments retain actor and note without changing the verdict',async t=>{
   assert.equal(data.case.status,'untriaged');
   assert.equal(data.history.length,1);
   assert.equal(data.history[0].note,'Checked host');
-  assert.match(data.history[0].actor,/^local:/);
+  assert.match(data.history[0].actor,/^test-analyst$/);
 });
 
 test('closure requires review and reason, audits once and locks further actions',async t=>{

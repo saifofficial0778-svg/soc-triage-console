@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { migrate } from '../src/migrate.js';
-import { createApp } from '../src/app.js';
+import { createApp } from './fixtures/app.js';
 import { loadSamples } from '../src/load-samples.js';
 import { createInvestigation } from '../src/agent/investigation.js';
 

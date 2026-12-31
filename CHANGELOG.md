@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.1
+
+- Raise the reviewer demo response budget to 2,048 tokens. Request structured verdicts and retry with a schema in the prompt when a provider rejects the format.
+- Flag incomplete tool arguments for correction and report provider HTTP errors without returning private response bodies.
+- Supply editable model defaults for OpenRouter and NVIDIA NIM. The local console and its investigation loop are unchanged.
+
 ## v1.0.0
 
 First local console release. The default investigation deadline is five minutes.

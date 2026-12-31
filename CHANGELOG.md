@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## v1.0.0
 
-The first versioned release is pending. Entries below describe the current main branch.
+First local console release. The default investigation deadline is five minutes.
 
 ### Local console
 

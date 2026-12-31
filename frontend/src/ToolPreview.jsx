@@ -59,12 +59,12 @@ export function ToolPreview({ item, api, onSaved }) {
       setBusy(false);
     }
   }
-  if(pending) return <section className="auto-status" role="status">
+  if(pending) return <section className="auto-status" data-running={item.investigation==="running"} role="status">
     <strong>{item.investigation==="queued"?"Queued for investigation":"Investigating automatically"}</strong>
     <p>{item.investigation==="queued"?"The local model processes one alert at a time.":"You can close this window. The result will be saved here."}</p>
   </section>;
   return (
-    <section className="tool-preview">
+    <section className="tool-preview" aria-busy={busy}>
       <div className="spread" style={{flexWrap:"wrap",gap:10}}>
         <strong><Cpu size={16}/> Local investigation</strong>
         {retry ? <strong role="status">Retry scheduled · {item.retryCount} of 3</strong> :
@@ -114,7 +114,7 @@ export function ToolPreview({ item, api, onSaved }) {
       {data?.trace && <div className="audit-footer">
         <p>Run #{data.runId} / {data.model} / {data.inputTokens??"N/A"} input tokens / {data.outputTokens??"N/A"} output tokens</p>
         <button type="button" onClick={()=>setShowTrace(!showTrace)}>{showTrace?"Hide trace":"View saved trace"}</button>
-        {showTrace && <ol className="iv-trace">{data.trace.map(row=><li key={row.step_no}>
+        {showTrace && <ol className="iv-trace">{data.trace.map(row=><li key={row.step_no} style={{animationDelay:Math.min(row.step_no,6)*55+"ms"}}>
           <TraceEntry row={row}/>
         </li>)}</ol>}
       </div>}
@@ -124,7 +124,7 @@ export function ToolPreview({ item, api, onSaved }) {
 function Assessment({ value,steps }) {
   if (!value) return null;
   return (
-    <section aria-label="AI assessment" style={{background:"#f2f7f9",borderRadius:12,padding:18,marginBottom:20,overflowWrap:"anywhere"}}>
+    <section aria-label="AI assessment" className="assessment" data-verdict={value.verdict}>
       <div className="eyebrow">AI suggestion / Analyst review required</div>
       {value.status === "suggested" ? (
         <>

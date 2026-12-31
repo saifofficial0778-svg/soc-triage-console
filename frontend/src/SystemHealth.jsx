@@ -85,6 +85,7 @@ export function SystemHealth({ api, date }) {
           Check the console server.
         </p>
       )}
+      {!data && busy && <div className="shimmer loading-panel" role="status" aria-label="Checking services"/>}
       {data && (
         <div className="health-panels">
           <Panel

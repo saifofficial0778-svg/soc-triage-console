@@ -3,6 +3,8 @@ import { Decision } from "./Decision";
 import React, { useEffect, useState } from "react";
 import { TraceEntry } from "./ToolResults";
 import "./case.css";
+import {Confidence,CopyLog} from "./Overview";
+import {Activity} from "lucide-react";
 
 function Run({ item, run, api }) {
   const [result, setResult] = useState(null);
@@ -28,7 +30,7 @@ function Run({ item, run, api }) {
       ) : (
         <ol className="iv-trace">
           {result.trace.map((row) => (
-            <li key={row.step_no}>
+            <li key={row.step_no} style={{animationDelay:Math.min(row.step_no,6)*55+"ms"}}><Activity aria-hidden="true"/>
               <TraceEntry row={row} />
             </li>
           ))}
@@ -51,12 +53,12 @@ export function CaseView({ item, api, date, title, onSaved }) {
     return () => controller.abort();
   }, [item.caseId, api]);
   if (error) return <p role="alert">{error}</p>;
-  if (!data) return <p role="status">Loading case...</p>;
+  if (!data) return <p className="shimmer" role="status">Loading case...</p>;
   const { case: c, alert, evidence, runs, timeline, history } = data;
   const compatible = Array.isArray(data.assignees);
   function saved(next) {
     setData(next);
-    if (next.case.status !== c.status) onSaved();
+    if (next.case.status !== c.status || next.case.assignee !== c.assignee) onSaved();
   }
   const events = new Map(evidence.map((e) => [e.id, e]));
   const actions = new Map(history.map((h) => [h.id, h]));
@@ -84,13 +86,13 @@ export function CaseView({ item, api, date, title, onSaved }) {
           <CaseActions data={data} api={api} saved={saved} />
         </div>
       )}
-      <section className="case-assessment" aria-label="AI assessment">
+      <section className="case-assessment" data-verdict={c.ai_verdict||"none"} aria-label="AI assessment">
         <div className="eyebrow">AI ASSESSMENT</div>
         <h2>
           {c.ai_verdict ? title(c.ai_verdict) : "No suggestion available"}
         </h2>
         {c.confidence != null && (
-          <strong>{Math.round(c.confidence * 100)}% confidence</strong>
+          <Confidence value={c.confidence}/>
         )}
         {data.summary && <p>{data.summary}</p>}
         <p>
@@ -132,12 +134,10 @@ export function CaseView({ item, api, date, title, onSaved }) {
                     {title(e.event_type)} #{id} · {e.host}
                   </summary>
                   <div className="file">
-                    {[e.event_type === "defender_action" ? "Remediation" : e.detected ? "Detection" : "", e.cited ? "AI cited" : ""]
-                      .filter(Boolean)
-                      .join(" + ")}{" "}
+                    {e.detected && <span className="badge">{e.event_type==="defender_action"?"Remediation":"Detection"}</span>} {e.cited && <span className="badge cited">AI cited</span>}
                     · {e.source_file} · line {e.line_number}
                   </div>
-                  <pre>{e.raw_log}</pre>
+                  <pre>{e.raw_log}</pre><CopyLog text={e.raw_log}/>
                 </details>
               ) : kind === "alert" ? (
                 "Alert detected · " + alert.rule_id

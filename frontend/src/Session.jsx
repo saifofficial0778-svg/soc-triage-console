@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+export function BrandMark(){return (<svg aria-hidden="true" viewBox="0 0 36 40" fill="none">
+              <path d="M18 2 34 8V19Q33 30 18 38Q3 30 2 19V8Z" fill="#0baf9d" />
+              <path
+                d="m9 14 9-4 9 4-18 9 9 5 9-5"
+                stroke="white"
+                strokeWidth="3.3"
+                strokeLinejoin="round"
+              />
+            </svg>)}
 
 export function Session({ api, children }) {
   const [user, setUser] = useState(undefined);
@@ -56,14 +64,14 @@ export function Session({ api, children }) {
     finally { setBusy(false); }
   }
 
-  if (user === undefined) return <main role="status">Checking session...</main>;
+  if (user === undefined) return <main className="sign-in" role="status"><div className="check-session"><div className="brand"><BrandMark/> Sentra</div><div className="shimmer" aria-label="Checking session"/></div></main>;
   if (user) return <>
     {error && <p role="alert">{error}</p>}
     {children(user, logout, busy)}
   </>;
   return <main className="sign-in">
     <form onSubmit={login}>
-      <div className="brand"><ShieldCheck/> Sentra</div>
+      <div className="brand"><BrandMark/> Sentra</div>
       <div><h1>{setup ? "Create first analyst" : "Analyst sign in"}</h1><p>Local security operations console</p></div>
       <label>Username<input required maxLength={48} name="username" autoComplete="username"/></label>
       <label>Password<input required maxLength={256} name="password" type="password" minLength={setup ? 15 : undefined} autoComplete={setup ? "new-password" : "current-password"}/></label>

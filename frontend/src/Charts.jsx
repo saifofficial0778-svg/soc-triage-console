@@ -3,8 +3,11 @@ function label(t) {
   return new Date(t).toISOString().slice(5, 13).replace("T", " ") + ":00";
 }
 export function Charts({ data }) {
-  const [range, setRange] = useState(48),
+  const [range, setRange] = useState(72),
     [hover, setHover] = useState(null);
+  const [hidden, toggle] = useState({});
+  const [active, setActive] = useState(null);
+  const series = ["success", "failed"].filter((f) => !hidden[f]);
   const end = data.activity.at(-1)?.hour;
   const points =
     end == null
@@ -19,12 +22,13 @@ export function Charts({ data }) {
             }
           );
         });
-  const max = Math.max(
-    4,
-    Math.ceil(
-      Math.max(...points.map((p) => Math.max(p.success, p.failed))) / 4,
-    ) * 4,
+  const peak = Math.max(1, ...points.flatMap((p) => series.map((f) => p[f])));
+  const magnitude = 10 ** Math.floor(Math.log10(peak / 5));
+  const step = Math.max(
+    1,
+    [1, 2, 5, 10].find((n) => 5 * n * magnitude >= peak) * magnitude,
   );
+  const max = step * 5;
   const x = (i) => (i * 720) / (range - 1),
     y = (n) => 160 - (156 * n) / max;
   function line(field) {
@@ -33,6 +37,11 @@ export function Charts({ data }) {
   const selected = points[hover];
   const linux = data.platforms.find((p) => p.platform === "linux")?.n || 0;
   const total = data.stats.events;
+  const sources = [
+    ["Linux", linux],
+    ["Windows", total - linux],
+  ];
+  const share = total ? (100 * linux) / total : 0;
   return (
     <div className="charts">
       <section className="trend card">
@@ -54,10 +63,20 @@ export function Charts({ data }) {
           </select>
         </div>
         <div className="legend">
-          <span>Successful</span>
-          <span>Failed</span>
+          {["success", "failed"].map((f) => (
+            <button
+              key={f}
+              data-series={f}
+              aria-pressed={!hidden[f]}
+              onClick={() => toggle((prev) => ({ ...prev, [f]: !prev[f] }))}
+            >
+              {f === "success" ? "Successful" : "Failed"}
+            </button>
+          ))}
         </div>
-        {points.length ? (
+        {!series.length ? (
+          <p className="empty">Select a series to display login activity.</p>
+        ) : points.length ? (
           <>
             <div
               className="plot"
@@ -77,13 +96,13 @@ export function Charts({ data }) {
                 );
               }}
             >
-              {[0, 1, 2, 3, 4].map((n) => (
+              {[0, 1, 2, 3, 4, 5].map((n) => (
                 <div
                   key={n}
                   className="axis"
-                  style={{ bottom: n * 24.375 + "%" }}
+                  style={{ bottom: n * 19.5 + "%" }}
                 >
-                  <span>{(n * max) / 4}</span>
+                  <span>{n * step}</span>
                 </div>
               ))}
               <svg
@@ -94,21 +113,24 @@ export function Charts({ data }) {
               >
                 <defs>
                   <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
-                    <stop stopColor="#26dfc2" stopOpacity=".35" />
+                    <stop stopColor="#00ead2" stopOpacity=".34" />
                     <stop offset="1" stopColor="#26dfc2" stopOpacity=".02" />
                   </linearGradient>
                 </defs>
-                <polygon
-                  points={"0,160 " + line("success") + " 720,160"}
-                  fill="url(#area)"
-                />
-                {["success", "failed"].map((f, i) => (
+                {!hidden.success && (
+                  <polygon
+                    points={"0,160 " + line("success") + " 720,160"}
+                    fill="url(#area)"
+                  />
+                )}
+                {series.map((f) => (
                   <polyline
                     key={f}
                     points={line(f)}
                     fill="none"
-                    stroke={i ? "#ffb775" : "#42dfc4"}
-                    strokeWidth="2.2"
+                    stroke={f === "failed" ? "#ff7064" : "#00ead2"}
+                    data-series={f}
+                    strokeWidth="2.8"
                     strokeLinejoin="round"
                     vectorEffect="non-scaling-stroke"
                   />
@@ -119,20 +141,36 @@ export function Charts({ data }) {
                   className="cursor"
                   style={{ left: (hover * 100) / (range - 1) + "%" }}
                 >
-                  <div style={hover > range / 2 ? { right: 5 } : { left: 5 }}>
+                  {series.map((f) => (
+                    <b
+                      key={f}
+                      data-series={f}
+                      style={{ top: y(selected[f]) / 1.6 + "%" }}
+                    />
+                  ))}
+                  <div
+                    style={{
+                      transform:
+                        hover > (range - 1) * 0.6
+                          ? "translateX(calc(-100% - 14px))"
+                          : "translateX(14px)",
+                    }}
+                  >
                     {label(selected.hour)} UTC
-                    <br />
-                    {selected.success} successful
-                    <br />
-                    {selected.failed} failed
+                    {series.map((f) => (
+                      <span key={f} data-series={f}>
+                        {f === "success" ? "Successful" : "Failed"}{" "}
+                        <strong>{selected[f]}</strong>
+                      </span>
+                    ))}
                   </div>
                 </div>
               )}
             </div>
             <div className="ticks">
-              {[0, 1, 2, 3].map((n) => (
+              {[0, 1, 2, 3, 4, 5].map((n) => (
                 <span key={n}>
-                  {label(points[Math.round((n * (range - 1)) / 3)].hour)}
+                  {label(points[Math.round((n * (range - 1)) / 5)].hour)} UTC
                 </span>
               ))}
             </div>
@@ -143,28 +181,62 @@ export function Charts({ data }) {
       </section>
       <section className="card sources">
         <h2>Event sources</h2>
-        <div
-          className="ring"
-          style={{
-            background: total
-              ? "conic-gradient(#13b39f " +
-                (linux / total) * 100 +
-                "%, #6175e8 0)"
-              : "#edf1f6",
-          }}
-        >
+        <div className="ring">
+          <svg viewBox="0 0 120 120" aria-label="Event source proportions">
+            <circle
+              cx="60"
+              cy="60"
+              r="48"
+              stroke="#263847"
+              fill="none"
+              strokeWidth="14"
+            />
+            {sources.map(([name, n], i) => {
+              const size = i ? 100 - share : share;
+              const gap = Math.min(0.75, size / 3, (100 - size) / 3);
+              return (
+                n > 0 && (
+                  <circle
+                    key={name}
+                    className="arc"
+                    cx="60"
+                    cy="60"
+                    r="48"
+                    fill="none"
+                    pathLength="100"
+                    strokeWidth="14"
+                    transform="rotate(-90 60 60)"
+                    stroke={i ? "#799dbe" : "#00ead2"}
+                    strokeDasharray={size - gap + " " + (100 - size + gap)}
+                    strokeDashoffset={-(i ? 0 : 100 - share) - gap / 2}
+                    data-active={active === i}
+                    onPointerEnter={() => setActive(i)}
+                    onPointerLeave={() => setActive(null)}
+                  />
+                )
+              );
+            })}
+          </svg>
           <div>
-            <strong>{total.toLocaleString("en-US")}</strong>Events
+            <strong>
+              {(sources[active]?.[1] ?? total).toLocaleString("en-US")}
+            </strong>
+            {sources[active]?.[0] ?? "Events"}
           </div>
         </div>
-        {[
-          ["Linux", linux],
-          ["Windows", total - linux],
-        ].map(([name, n]) => (
-          <div className="split" key={name}>
+        {sources.map(([name, n], i) => (
+          <div
+            className="split"
+            key={name}
+            tabIndex={0}
+            onFocus={() => setActive(i)}
+            onBlur={() => setActive(null)}
+            onPointerEnter={() => setActive(i)}
+            onPointerLeave={() => setActive(null)}
+          >
             <span>{name}</span>
             <strong>{n.toLocaleString("en-US")}</strong>
-            <small>{total ? +((n * 100) / total).toFixed(1) : 0}%</small>
+            <small>{total ? +((100 * n) / total).toFixed(1) : 0}%</small>
           </div>
         ))}
       </section>

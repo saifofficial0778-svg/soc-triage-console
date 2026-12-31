@@ -1,5 +1,5 @@
 import { SystemHealth } from './SystemHealth';
-import { Session } from './Session';
+import { Session, BrandMark } from './Session';
 import { CaseView } from './CaseView';
 import { ToolPreview } from "./ToolPreview";
 import { PastCases } from "./PastCases";
@@ -29,6 +29,8 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
+import "./console.css";
+import {useRecent,Metric,Posture,SeverityFilters,RowInfo,AllClear} from "./Overview";
 import { LogSearch } from "./LogSearch";
 import { Charts } from "./Charts";
 
@@ -352,7 +354,7 @@ function Queue({ logs, alerts, open, version }) {
               }}
             />
           </label>
-          <select
+          {!logs ? <SeverityFilters alerts={alerts} filter={filter} choose={level=>{setFilter(level);setPage(0)}}/> : <select
             aria-label={logs ? "Platform" : "Severity"}
             value={filter}
             onChange={(e) => {
@@ -371,7 +373,7 @@ function Queue({ logs, alerts, open, version }) {
                 {title(x)}
               </option>
             ))}
-          </select>
+          </select>}
         </div>
       </div>
       <div className="gridrow heads">
@@ -380,14 +382,14 @@ function Queue({ logs, alerts, open, version }) {
         ))}
       </div>
       {rows?.map((a) => {
-        const state = ["reviewed", "closed"].includes(a.caseStatus) ? a.caseStatus : a.investigation;
+        const state = ["queued","running","retry"].includes(a.investigation) ? a.investigation : a.caseStatus || a.investigation;
         const Icon = logs
           ? FileText
           : { PS001: Terminal, ADM001: UserPlus, BF001: Fingerprint }[
               a.rule_id
             ] || ShieldAlert;
         return (
-          <button key={a.id} className="gridrow record" onClick={() => open(a)}>
+          <button key={a.id} className="gridrow record" data-level={logs?undefined:a.severity} onClick={() => open(a)}>
             <span className="subject">
               <i className={a.rule_id}>
                 <Icon />
@@ -397,8 +399,9 @@ function Queue({ logs, alerts, open, version }) {
                 <small>
                   {logs ? "#" + a.id : a.rule_id} <b>·</b>{" "}
                   {title(a.platform || "unknown")}
+                  {!logs && <span className="alert-context"> · {a.host} · {date(a.occurred)} UTC</span>}
                   {!logs && state && <span className="ai-state" data-state={state}>
-                    {{queued:"Queued",retry:"Retry scheduled",running:"Investigating",ready:"Ready for review",untriaged:"Untriaged",reviewed:"Reviewed",closed:"Closed"}[state]}
+                    {{in_review:"In review",queued:"Queued",retry:"Retry scheduled",running:"Investigating",ready:"Ready for review",untriaged:"Untriaged",reviewed:"Reviewed",closed:"Closed"}[state]}
                   </span>}
                 </small>
               </span>
@@ -426,11 +429,12 @@ function Queue({ logs, alerts, open, version }) {
             <span className="time">
               {date(logs ? a.occurred_at_ms : a.occurred)}
             </span>
+            {!logs && <RowInfo alert={a} api={api} version={version}/>}
             <ChevronRight />
           </button>
         );
       })}
-      {!rows?.length && (
+      {!logs && !alerts.length ? <AllClear/> : !rows?.length && (
         <p className="empty">
           {error ||
             (rows
@@ -501,6 +505,7 @@ function App({ user, logout, signingOut }) {
     timer=setTimeout(poll,2000);
     return ()=>{active=false;clearTimeout(timer)};
   },[pending,data?.time]);
+  const recent = useRecent(api, !logs && !health && data?.stats.events ? data.time : null);
   const stats = data?.stats;
   const cards = [
     [Database, "Events ingested", stats?.events],
@@ -510,18 +515,11 @@ function App({ user, logout, signingOut }) {
   ];
   return (
     <>
+      <div className={"console-shell " + (logs ? "events-page" : health ? "health-page" : "overview")}>
       <header>
         <div className="shell bar">
           <a className="brand" href="#overview">
-            <svg viewBox="0 0 36 40" fill="none">
-              <path d="M18 2 34 8V19Q33 30 18 38Q3 30 2 19V8Z" fill="#0baf9d" />
-              <path
-                d="m9 14 9-4 9 4-18 9 9 5 9-5"
-                stroke="white"
-                strokeWidth="3.3"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <BrandMark />
             Sentra
           </a>
           <nav>
@@ -546,7 +544,8 @@ function App({ user, logout, signingOut }) {
           <button className="sign-out" onClick={logout} disabled={signingOut}>Sign out</button>
         </div>
       </header>
-      <main className="shell">
+      <main key={page} className="shell">
+        {!logs && !health && data && !error && <Posture api={api} alerts={data.alerts}/>}
         {health ? <SystemHealth api={api} date={date}/> : <>
         <div className="heading">
           <div>
@@ -597,12 +596,12 @@ function App({ user, logout, signingOut }) {
                   </i>
                   <div>
                     <span>{label}</span>
-                    <strong>{value == null ? "—" : number(value)}</strong>
+                    <Metric recent={recent} value={value} index={i} data={data}/>
                   </div>
                 </div>
               ))}
             </div>
-            {data && <Charts data={data} />}
+            {data ? <Charts data={data} /> : !error && <div className="shimmer loading-panel" aria-label="Loading overview"/>}
           </>
         )}
         {data && (
@@ -619,6 +618,7 @@ function App({ user, logout, signingOut }) {
           Sentra · SOC triage console <span>All timestamps in UTC</span>
         </footer>
       </main>
+      </div>
       {modal && (
         <Modal
           label={modal === "report" ? "Daily report" : modal === "import" ? "Import logs" : "Source evidence"}

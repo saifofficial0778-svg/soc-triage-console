@@ -114,6 +114,9 @@ export async function investigate(bound, alert, tools, signal, timeoutMs=toolTim
       stop:attempts>=maxCalls ? 'limit' : null};
   }
 
+  const guidance = alert.rule_id==='ADM001'
+    ? ' For group changes use log_search to inspect the direct membership event. Stop when the evidence is retrieved.'
+    : '';
   const graph = new StateGraph(State)
     .addNode('model',modelNode)
     .addNode('tool',toolNode)
@@ -123,7 +126,7 @@ export async function investigate(bound, alert, tools, signal, timeoutMs=toolTim
     .compile();
   try {
     const {steps,stop} = await graph.invoke({
-      messages:[new SystemMessage(instructions),new HumanMessage(JSON.stringify(alert))],
+      messages:[new SystemMessage(instructions + guidance),new HumanMessage(JSON.stringify(alert))],
       steps:[],stop:null
     },{signal,recursionLimit:2*maxCalls+2});
     return {steps,stop,failedTool:activeTool};

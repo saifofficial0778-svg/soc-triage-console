@@ -1,3 +1,4 @@
+import { detectDefender } from './rules/defender.js';
 import { detectPowerShell } from './rules/powershell.js';
 import { detectAdminAddition } from './rules/admin-addition.js';
 import { detectBruteForce } from './rules/brute-force.js';
@@ -42,6 +43,7 @@ export function ingestFiles(db, files) {
     detectBruteForce(db);
     detectAdminAddition(db);
     detectPowerShell(db);
+    detectDefender(db);
     if (total) db.prepare(`INSERT INTO ingestion_status VALUES(1,?,?,?)
       ON CONFLICT(id) DO UPDATE SET imported_at_ms=excluded.imported_at_ms,
       inserted=excluded.inserted, skipped=excluded.skipped`).run(Date.now(), inserted, total-inserted);

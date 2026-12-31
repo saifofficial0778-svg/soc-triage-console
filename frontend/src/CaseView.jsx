@@ -69,6 +69,15 @@ export function CaseView({ item, api, date, title, onSaved }) {
         <span>{title(c.status)}</span>
         <span>{c.assignee || "Unassigned"}</span>
       </div>
+      {alert.rule_id === "WD001" && (
+        <section className="case-assessment" aria-label="Windows Defender">
+          <strong>Windows Defender</strong>
+          <p>Threat: {alert.threat || "Unknown"}</p>
+          <p>Remediation: {alert.remediation
+            ? [alert.remediation.action, alert.remediation.result, "#" + alert.remediation.eventId].join(" / ")
+            : "No action reported"}</p>
+        </section>
+      )}
       {!compatible && <p role="alert">Case editing unavailable. Restart the console server and refresh this page.</p>}
       {compatible && c.status !== "closed" && (
         <div style={{ marginBottom: 14 }}>
@@ -123,7 +132,7 @@ export function CaseView({ item, api, date, title, onSaved }) {
                     {title(e.event_type)} #{id} · {e.host}
                   </summary>
                   <div className="file">
-                    {[e.detected ? "Detection" : "", e.cited ? "AI cited" : ""]
+                    {[e.event_type === "defender_action" ? "Remediation" : e.detected ? "Detection" : "", e.cited ? "AI cited" : ""]
                       .filter(Boolean)
                       .join(" + ")}{" "}
                     · {e.source_file} · line {e.line_number}

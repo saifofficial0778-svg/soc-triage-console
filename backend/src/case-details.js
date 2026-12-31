@@ -1,3 +1,4 @@
+import { defenderFields } from './parsers/windows.js';
 import { history } from './agent/history.js';
 
 export function caseDetails(db, id) {
@@ -18,6 +19,16 @@ export function caseDetails(db, id) {
     SELECT e.*, max(l.detected) AS detected, max(l.cited) AS cited
     FROM links l JOIN events e ON e.id=l.event_id
     GROUP BY e.id ORDER BY e.occurred_at_ms, e.id`).all(alert.id, id);
+  if (alert.rule_id === 'WD001') {
+    for (const e of evidence) {
+      if (!e.detected) continue;
+      const d = defenderFields(JSON.parse(e.raw_log));
+      if (d?.event_type === 'defender_detection') alert.threat = d.threat;
+      if (d?.event_type === 'defender_action') {
+        alert.remediation = { action: d.action || 'Unknown action', result: d.result, eventId: e.id };
+      }
+    }
+  }
   const audit = db.prepare(`
     SELECT h.*, u.username AS actor FROM case_history h
     LEFT JOIN users u ON u.id=h.actor_id

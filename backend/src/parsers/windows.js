@@ -49,6 +49,27 @@ function pid(value) {
   return Number(value);
 }
 
+export function defenderFields(record) {
+  const event = record?.Event ?? record;
+  const system = event?.System ?? event;
+  const id = Number(system?.EventID);
+  if (id !== 1116 && id !== 1117) return null;
+  const provider = system.Provider?.Name ?? system.ProviderName ?? system.Provider ?? event.ProviderName;
+  const channel = system.Channel ?? event.Channel;
+  if (provider ? !/^Microsoft-Windows-Windows Defender$/i.test(provider)
+               : !/^Microsoft-Windows-Windows Defender\/Operational$/i.test(channel)) return null;
+  const data = event.EventData ?? {};
+  const read = key => String(data[key] ?? data[key.replaceAll(' ', '')] ?? '').trim();
+  const code = read('Error Code');
+  return {
+    event_type: id === 1116 ? 'defender_detection' : 'defender_action',
+    detectionId: read('Detection ID').replace(/[{}]/g, '').toLowerCase(),
+    threat: read('Threat Name'), severity: read('Severity Name'), severityId: read('Severity ID'),
+    action: read('Action Name'),
+    result: !code ? 'Reported' : /^(0x)?0+$/i.test(code) ? 'Succeeded' : 'Failed'
+  };
+}
+
 function normalize(record, raw, line, source) {
   const event = record?.Event ?? record;
   const system = event?.System ?? event;
@@ -66,10 +87,12 @@ function normalize(record, raw, line, source) {
   }
   const ip = field(data.IpAddress);
   if (ip && !isIP(ip)) throw new Error('Invalid source IP');
+  const defender = defenderFields(record);
   const process = Number(id) === 4688;
   return {
     occurred_at_ms: Date.parse(time), platform: 'windows', host,
-    event_type: types.get(Number(id)) ?? 'windows_event',
+    event_type: defender?.event_type ?? types.get(Number(id)) ?? 'windows_event',
+    ...(defender && { defender }),
     username: field(Number(id) === 4732 ? data.MemberName : data.TargetUserName)
       ?? field(data.SubjectUserName),
     source_ip: ip,

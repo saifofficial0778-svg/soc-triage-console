@@ -22,6 +22,8 @@ The first run needs internet access for images, packages and **about 4.7 GB** of
 
 Open **[http://127.0.0.1:4175](http://127.0.0.1:4175)**. Only the console is published on the host loopback interface. In a second terminal, `docker compose ps -a` should show Ollama and the console healthy after startup, with `model-init` exited successfully.
 
+[Docker installation check](docs/install-check.md) covers cached startup times, data persistence and model timeouts.
+
 ## First investigation
 
 1. **Create first analyst** on a trusted machine. There is no default password. Use 1–48 letters, digits, underscores, dots or hyphens for the username and a 15–256 character passphrase. Setup closes after the first account.
@@ -99,7 +101,7 @@ Expected detection results are **20,000 events, 3 matches, 0 extra alerts and 0 
 | Console does not open | Run `docker compose ps -a` and `docker compose logs --tail=60 console model-init ollama` in bundled mode. Wait for model initialization. Check the host port with `docker compose port console 4173` once running. |
 | Model download fails | Check connectivity and free disk space. Run `docker compose logs model-init`, then retry `docker compose up`. An init exit code of 0 is normal. |
 | Host Ollama unavailable | Run `ollama list` on the host and verify the model name and port. Host mode uses `host.docker.internal`. Check the active services with `docker compose config --services`. |
-| Investigation times out | Check **Health** and the saved trace. Allow the local model to load, increase the deadline or choose the smaller model. Review the evidence manually if needed. |
+| Investigation times out | Check **Health** and the saved trace. Allow the local model to load, try setting `agent.deadlineMs` to `300000` in `config.json`, restart Compose or choose the smaller model. Review the evidence manually if needed. |
 | Upload rejected | Confirm the format, file size and timestamp fields. Fix the first reported parse error before uploading again. For HTTP 429, wait the indicated retry interval. |
 | UI and API disagree after an update | Rebuild Docker with `docker compose up --build`. For native mode stop the old process and rerun `npm.cmd --prefix frontend start`. Refresh the browser. |
 

@@ -20,4 +20,4 @@ The first build reached sample import in about 27 seconds. After sign-in the bro
 - Sample import produced 20,000 events and 3 alerts. Reloading inserted 0 events and skipped 20,000 duplicates.
 - After docker compose down and docker compose up, both services were healthy. The database retained 1 analyst, 20,000 events, 3 alerts and 1 case. First-user setup stayed disabled.
 - Ollama loaded the model and responded to chat requests. An investigation timed out after 120,043 ms at the default 120,000 ms deadline. Evidence was available independently of the AI verdict.
-- With agent.deadlineMs set to 300000 in the disposable checkout, a retry completed in 153,503 ms with a true_positive verdict. The repository default is unchanged.
+- With agent.deadlineMs set to 300000 in the disposable checkout, a retry completed in 153,503 ms with a true_positive verdict. The project subsequently adopted this five-minute deadline as the default.

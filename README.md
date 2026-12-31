@@ -55,7 +55,7 @@ Edit [config.json](config.json) before startup. After changes run `docker compos
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `agent.model` | `qwen2.5:7b` | Use `qwen2.5:3b` for a smaller model. Bundled mode downloads missing weights. |
-| `agent.deadlineMs` | 120000 | Per-investigation deadline in milliseconds, allowed range 1000–1800000. |
+| `agent.deadlineMs` | 300000 | Per-investigation deadline in milliseconds (5 minutes by default), allowed range 1000–1800000. |
 | `sessionHours` | 8 | Session lifetime in hours, allowed range 1–168. |
 | `rateLimits.windowMs` | 60000 | In-memory rolling window. Counters reset when the server restarts. |
 | `rateLimits.login / upload / sampleLoad` | 5 / 10 / 3 | Limits for sign-in, file uploads and sample loads. Upload and sample limits are separate per analyst. |
@@ -101,7 +101,7 @@ Expected detection results are **20,000 events, 3 matches, 0 extra alerts and 0 
 | Console does not open | Run `docker compose ps -a` and `docker compose logs --tail=60 console model-init ollama` in bundled mode. Wait for model initialization. Check the host port with `docker compose port console 4173` once running. |
 | Model download fails | Check connectivity and free disk space. Run `docker compose logs model-init`, then retry `docker compose up`. An init exit code of 0 is normal. |
 | Host Ollama unavailable | Run `ollama list` on the host and verify the model name and port. Host mode uses `host.docker.internal`. Check the active services with `docker compose config --services`. |
-| Investigation times out | Check **Health** and the saved trace. Allow the local model to load, try setting `agent.deadlineMs` to `300000` in `config.json`, restart Compose or choose the smaller model. Review the evidence manually if needed. |
+| Investigation times out | Check **Health** and the saved trace. If the model needs more than 5 minutes, increase `agent.deadlineMs` in `config.json` or choose the smaller model. Restart Compose after editing. Review the evidence manually if needed. |
 | Upload rejected | Confirm the format, file size and timestamp fields. Fix the first reported parse error before uploading again. For HTTP 429, wait the indicated retry interval. |
 | UI and API disagree after an update | Rebuild Docker with `docker compose up --build`. For native mode stop the old process and rerun `npm.cmd --prefix frontend start`. Refresh the browser. |
 

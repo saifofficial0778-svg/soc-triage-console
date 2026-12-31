@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { parseConfig } from '../src/config.js';
 import settings from '../../config.json' with { type: 'json' };
 
-test('selecting 3B and a longer deadline adjusts the queue lease', () => {
+test('default investigation allows five minutes plus a 30-second queue lease buffer', () => {
+  const current = parseConfig(settings);
+  assert.equal(current.agent.deadlineMs, 300000);
+  assert.equal(current.leaseMs, 330000);
+});
+
+test('selecting 3B and a shorter deadline adjusts the queue lease', () => {
   const next = parseConfig({...settings, agent:{ model:'qwen2.5:3b', deadlineMs:180000 }});
   assert.equal(next.agent.model, 'qwen2.5:3b');
   assert.equal(next.leaseMs, 210000);

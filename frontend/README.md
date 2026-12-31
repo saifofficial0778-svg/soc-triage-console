@@ -1,32 +1,34 @@
-# Sentra local SOC console
+# Sentra frontend
 
-Run from D:\DESKTOP\soc-triage-console in PowerShell. Use Node 24 and synthetic data only.
-For a fresh checkout, install the locked dependencies once.
+For Docker, initial account setup and sample data, follow the [project guide](../README.md). Run the commands below from the repository root with Node.js 24 and both sets of dependencies installed.
 
-~~~powershell
-npm.cmd --prefix backend ci
-npm.cmd --prefix frontend ci
-~~~
+## Combined console
 
-Start the combined Express API and Vite production build.
-
-~~~powershell
+```powershell
 npm.cmd --prefix frontend start
-~~~
+```
 
-Open http://127.0.0.1:4173 and choose Import logs, then Load sample data.
-Use Refresh to pick up changes from another session. Counts cover the whole
-database. Login activity ends at the latest login hour in the dataset.
-Open an alert to inspect its evidence. Events searches the raw text,
-event type and file name. The console has no analyst login yet.
+Open [the local console](http://127.0.0.1:4173). Create the first analyst or sign in. The server serves the built React application, API and investigation queue. Restart this command after changing the built application.
 
-To run the browser smoke test with Chrome installed, keep the sample
-console running and use a second terminal from the repository root.
+## Frontend development
 
-~~~powershell
+Keep the combined console running and start Vite in a second terminal.
+
+```powershell
+npm.cmd --prefix frontend run dev
+```
+
+Open [Vite](http://127.0.0.1:5173). It proxies API calls to the combined console. Port numbers come from [config.json](../config.json).
+
+## Browser checks
+
+Install Google Chrome, then build the UI and run these isolated checks. They start temporary servers with synthetic data and do not require a running analyst console.
+
+```powershell
+npm.cmd --prefix frontend run build
+node frontend/tests/setup.mjs
 node frontend/tests/smoke.mjs
-~~~
+node frontend/tests/case-view.mjs
+```
 
-For hot reload, keep the combined server running and start
-`npm.cmd --prefix frontend run dev` in another shell. The Vite proxy
-forwards API requests to the combined server.
+The checks cover first-account setup, login, alert evidence, search, upload validation, case actions and responsive layout. Other scripts may require Ollama or a prepared console with saved investigations.

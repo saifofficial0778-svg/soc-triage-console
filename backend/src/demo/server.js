@@ -47,10 +47,11 @@ export function createDemo(request=fetch) {
     const controller=new AbortController();
     res.on('close',()=>controller.abort());
     try {
+      let providerStatus;
       const result=await runLoop(id,path,signal=>providerClient(provider,model,key,
-        AbortSignal.any([signal,controller.signal]),request));
+        AbortSignal.any([signal,controller.signal]),request,status=>{providerStatus=status;}));
       const a=result.assessment;
-      if(!a.verdict) return res.status(502).json({error:'No validated verdict. Check the key, quota and tool support.'});
+      if(!a.verdict) return res.status(502).json({error:providerStatus ? 'Provider returned HTTP '+providerStatus+'. Check model access and quota.' : 'No validated verdict. Check model tool support and retry.'});
       res.json({verdict:a.verdict,confidence:a.confidence,summary:a.summary.replaceAll(key,'[redacted]'),
         evidence:a.evidence.map(e=>({id:e.id,file:e.file,line:e.line})),
         steps:result.steps.map(s=>({tool:s.name,ms:s.durationMs}))});

@@ -1,3 +1,4 @@
+import { providerClient } from '../src/demo/provider.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -12,6 +13,7 @@ test('demo isolates alerts, blocks uploads and validates both providers with syn
     urls.push(url);
     if(options.headers.Authorization!=='Bearer '+key) throw Error('missing authorization');
     const body=JSON.parse(options.body);
+    if(body.model==='test/denied') return new Response(key,{status:403});
     const turn=phase++%3;
     const msg=turn===0 ? {tool_calls:[{id:'call-1',function:{name:'log_search',arguments:'{"scope":"host"}'}}]} :
       turn===1 ? {content:'DONE'} : {content:JSON.stringify({verdict:'uncertain',confidence:0.6,
@@ -43,4 +45,53 @@ test('demo isolates alerts, blocks uploads and validates both providers with syn
     assert.equal(data.steps[0].tool,'log_search');
     assert.equal(new URL(urls.at(-1)).hostname,provider==='nvidia'?'integrate.api.nvidia.com':'openrouter.ai');
   }
+  const denied=await send('openrouter',{model:'test/denied'});
+  assert.equal(denied.status,502);
+  const error=await denied.text();
+  assert.ok(!error.includes(key));
+  assert.match(error,/HTTP 403/);
+});
+
+test('demo requests structured verdicts with a prompt fallback only on format rejection',async ()=>{
+  const bodies=[];
+  const client=providerClient('openrouter','test/model',randomUUID(),undefined,async (_,options)=>{
+    bodies.push(JSON.parse(options.body));
+    return bodies.length===2 ? new Response(null,{status:422}) :
+      Response.json({choices:[{message:{content:'{}'}}]});
+  });
+  const messages=[['system','Review']];
+  await client.invoke(messages);
+  await client.invoke(messages,{format:{type:'object'}});
+  assert.equal(bodies.length,3);
+  assert.ok(bodies.every(body=>body.max_tokens===2048));
+  assert.equal(bodies[0].response_format,undefined);
+  assert.deepEqual(bodies[1].response_format,{type:'json_schema',json_schema:{
+    name:'verdict',strict:true,schema:{type:'object'}
+  }});
+  assert.equal(bodies[2].response_format,undefined);
+  assert.match(bodies[2].messages[0].content,/JSON matching this schema/);
+});
+
+test('empty or truncated tool arguments are flagged without executing a tool',async ()=>{
+  for(const args of ['',undefined,'{"scope":',null]){
+    const client=providerClient('nvidia','test/model',randomUUID(),undefined,async ()=>
+      Response.json({choices:[{message:{tool_calls:[{function:{name:'log_search',arguments:args}}]}}]}));
+    const reply=await client.invoke([]);
+    assert.equal(reply.tool_calls.length,0);
+    assert.equal(reply.invalid_tool_calls.length,1);
+  }
+});
+
+test('provider errors expose status only and never retry auth failures',async ()=>{
+  const key=randomUUID();
+  let calls=0,status;
+  const client=providerClient('openrouter','test/model',key,undefined,async ()=>{
+    calls++;
+    return new Response(key,{status:401});
+  },code=>{status=code;});
+  await assert.rejects(client.invoke([['system','Review']],{format:{}}),{message:'Provider request failed'});
+  assert.equal(status,401);
+  assert.equal(calls,1);
+  const broken=providerClient('nvidia','test/model',key,undefined,async ()=>{throw Error(key);});
+  await assert.rejects(broken.invoke([]),{message:'Provider request failed'});
 });

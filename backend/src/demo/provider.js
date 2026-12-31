@@ -17,24 +17,57 @@ function message(m) {
   return row;
 }
 
-export function providerClient(provider,model,key,signal,request=fetch) {
+function parseReply(reply) {
+  const tool_calls=[], invalid_tool_calls=[];
+  for (const call of reply.tool_calls ?? []) {
+    const fn=call?.function;
+    try {
+      const args=typeof fn.arguments==='string' ? JSON.parse(fn.arguments) : fn.arguments;
+      if (!fn.name || !args || typeof args!=='object' || Array.isArray(args)) throw Error();
+      tool_calls.push({id:call.id,name:fn.name,args,type:'tool_call'});
+    } catch {
+      // Let the existing loop request a correction. Never execute guessed arguments.
+      invalid_tool_calls.push({type:'invalid_tool_call',error:'Invalid tool arguments'});
+    }
+  }
+  return new AIMessage({content:reply.content??'',tool_calls,invalid_tool_calls});
+}
+
+export function providerClient(provider,model,key,signal,request=fetch,onStatus=()=>{}) {
   const url=urls.get(provider);
   if (!url) throw Error('Unsupported provider');
   const client = tools => ({
     bindTools: list => client(list.map(t=>convertToOpenAITool(t))),
     async invoke(messages,{format}={}) {
       const rows=messages.map(message);
-      if (format) rows[0].content+=' Return only JSON matching this schema: '+JSON.stringify(format);
-      const response=await request(url,{
+      const body={model,messages:rows,tools,temperature:0,max_tokens:2048};
+      if (format) {
+        rows[0].content+=' Return only JSON matching this schema: '+JSON.stringify(format);
+        const schema={...format};
+        delete schema.$schema;
+        body.response_format={type:'json_schema',json_schema:{name:'verdict',strict:true,schema}};
+      }
+      const send=()=>request(url,{
         method:'POST',redirect:'error',signal,
         headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-        body:JSON.stringify({model,messages:rows,tools,temperature:0,max_tokens:512})
+        body:JSON.stringify(body)
       });
-      if (!response.ok) throw Error('Provider refused request');
-      const reply=(await response.json()).choices[0].message;
-      return new AIMessage({content:reply.content??'',tool_calls:reply.tool_calls?.map(call=>({
-        id:call.id,name:call.function.name,args:JSON.parse(call.function.arguments),type:'tool_call'
-      }))??[]});
+      try {
+        let response=await send();
+        // Some routes reject structured output or have no matching endpoint.
+        if (format && [400,404,422].includes(response.status) && !signal?.aborted) {
+          delete body.response_format;
+          response=await send();
+        }
+        if (!response.ok) {
+          if (Number.isInteger(response.status)) onStatus(response.status);
+          throw Error();
+        }
+        const reply=(await response.json()).choices[0].message;
+        return parseReply(reply);
+      } catch {
+        throw Error('Provider request failed');
+      }
     }
   });
   return client();

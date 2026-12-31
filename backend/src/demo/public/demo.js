@@ -27,7 +27,17 @@ async function setup() {
   picker.onchange();
   button.disabled=false;
 }
-get('provider').onchange=()=>{ get('key').value=''; get('model').value=''; };
+const defaults={openrouter:'openai/gpt-4o-mini',nvidia:'meta/llama-3.3-70b-instruct'};
+const model=get('model');
+function fillModel() {
+  if (!model.value.trim()) model.value=defaults[get('provider').value];
+}
+fillModel();
+model.addEventListener('change',fillModel);
+get('provider').onchange=()=>{
+  get('key').value='';
+  model.value=defaults[get('provider').value];
+};
 form.onsubmit=async event=>{
   event.preventDefault();
   if(!window.isSecureContext) {
